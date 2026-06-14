@@ -110,7 +110,7 @@ export function EndpointList() {
       </div>
 
       <Modal title="导入 OpenAPI 接口文档" open={importOpen}
-        onCancel={() => setImportOpen(false)} footer={null} destroyOnClose width={700}>
+        onCancel={() => setImportOpen(false)} footer={null} destroyOnClose width={820}>
         <div style={{ marginBottom: 16 }}>
           <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>
             下载模板（自动填入当前项目名称和默认环境地址）：
@@ -124,30 +124,61 @@ export function EndpointList() {
             </a>
           </Space>
           <p style={{ fontSize: 12, color: "#9A94AD", marginTop: 8 }}>
-            模板会自动填入当前项目名称和默认环境的 Base URL，下载后可直接使用或按需修改。
+            模板会自动填入当前项目名称和默认环境的 Base URL。
           </p>
         </div>
-        <div style={{ borderTop: "1px solid #ebe7ff", paddingTop: 16 }}>
-          <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>上传文件或粘贴内容：</div>
-          <Space wrap style={{ marginBottom: 12 }}>
-            <Upload accept=".json,.yaml,.yml" showUploadList={false}
+
+        <div style={{ borderTop: "1px solid #ebe7ff", paddingTop: 16, display: "flex", gap: 16 }}>
+          {/* Left — paste */}
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>粘贴内容</div>
+            <textarea rows={14}
+              style={{ width: "100%", borderRadius: 12, border: "1px solid #ded8fa", padding: 12, fontFamily: "monospace", fontSize: 13, background: "#fafafa", resize: "vertical", height: 260 }}
+              value={specContent} onChange={(e) => setSpecContent(e.target.value)}
+              placeholder={`粘贴 OpenAPI JSON / YAML 内容…\n\n或先点击右侧上传文件`} />
+          </div>
+
+          {/* Right — upload */}
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>上传文件</div>
+            <Upload.Dragger
+              accept=".json,.yaml,.yml"
+              showUploadList={false}
+              style={{ height: 260 }}
               beforeUpload={(file) => {
+                if (specContent.trim()) {
+                  Modal.confirm({
+                    title: "覆盖确认",
+                    content: "当前编辑区已有内容，上传文件将覆盖现有内容，是否继续？",
+                    okText: "覆盖",
+                    cancelText: "取消",
+                    onOk: () => {
+                      const reader = new FileReader();
+                      reader.onload = (e) => setSpecContent(e.target?.result as string || "");
+                      reader.readAsText(file);
+                    },
+                  });
+                  return false;
+                }
                 const reader = new FileReader();
                 reader.onload = (e) => setSpecContent(e.target?.result as string || "");
                 reader.readAsText(file);
                 return false;
-              }}>
-              <Button icon={<UploadOutlined />}>选择文件</Button>
-            </Upload>
-            {specContent && <span style={{ fontSize: 12, color: "#6D6780" }}>已加载 {specContent.length.toLocaleString()} 字符</span>}
-          </Space>
-          <textarea rows={10} style={{ width: "100%", borderRadius: 12, border: "1px solid #ded8fa", padding: 12, fontFamily: "monospace", fontSize: 13, background: "#fafafa" }}
-            value={specContent} onChange={(e) => setSpecContent(e.target.value)}
-            placeholder="或直接粘贴 OpenAPI JSON / YAML 内容…" />
-          <div style={{ marginTop: 12, display: "flex", gap: 8 }}>
-            <Button type="primary" onClick={handleImport}>导入</Button>
-            {specContent && <Button onClick={() => setSpecContent("")}>清空</Button>}
+              }}
+            >
+              <p className="ant-upload-drag-icon" style={{ marginBottom: 8 }}>
+                <UploadOutlined style={{ fontSize: 32, color: "#9B8AE8", opacity: 0.6 }} />
+              </p>
+              <p style={{ fontSize: 13, color: "#6D6780" }}>点击或拖曳文件到此区域</p>
+              <p style={{ fontSize: 12, color: "#9A94AD" }}>.json / .yaml / .yml</p>
+            </Upload.Dragger>
           </div>
+        </div>
+
+        <div style={{ marginTop: 12, display: "flex", gap: 8, alignItems: "center" }}>
+          <Button type="primary" onClick={handleImport}>导入</Button>
+          {specContent && <Button onClick={() => setSpecContent("")}>清空</Button>}
+          {specContent && <span style={{ fontSize: 12, color: "#6D6780", marginLeft: 8 }}>{specContent.length.toLocaleString()} 字符</span>}
         </div>
       </Modal>
 

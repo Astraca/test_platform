@@ -221,6 +221,23 @@ body {
   font-weight: 600;
 }
 
+/* Upload dragger — purple theme */
+.ant-upload-drag {
+  border: 2px dashed #cebeff !important;
+  border-radius: 14px !important;
+  background: #faf8ff !important;
+  transition: all 0.2s ease;
+}
+
+.ant-upload-drag:hover {
+  border-color: #9B8AE8 !important;
+  background: #f5f2ff !important;
+}
+
+.ant-upload-drag-icon {
+  margin-bottom: 8px !important;
+}
+
 .ant-btn-primary:hover {
   background: linear-gradient(135deg, #a79aee 0%, #9b8ae8 100%) !important;
   box-shadow: 0 10px 22px rgba(155, 138, 232, 0.42) !important;
