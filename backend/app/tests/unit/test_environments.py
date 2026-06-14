@@ -49,9 +49,9 @@ def test_environment_crud_and_default_switch(client: TestClient, db_session: Ses
     list_response = client.get(f"/api/projects/{project_id}/environments")
     assert list_response.status_code == 200
     environments = list_response.json()
-    assert [environment["name"] for environment in environments] == ["Staging", "Dev"]
-    assert environments[0]["is_default"] is True
-    assert environments[1]["is_default"] is False
+    assert [environment["name"] for environment in environments] == ["Dev", "Staging"]
+    assert environments[0]["is_default"] is False
+    assert environments[1]["is_default"] is True
 
     set_default_response = client.post(f"/api/environments/{first_environment['id']}/set-default")
     assert set_default_response.status_code == 200

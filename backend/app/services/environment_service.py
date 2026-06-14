@@ -35,7 +35,7 @@ def list_environments(db: Session, project_id: int) -> list[Environment]:
     statement = (
         select(Environment)
         .where(Environment.project_id == project_id)
-        .order_by(Environment.is_default.desc(), Environment.id)
+        .order_by(Environment.id)
     )
     return list(db.scalars(statement).all())
 
