@@ -4,12 +4,12 @@ SENSITIVE_KEYS = {"api_key", "password", "token", "cookie"}
 
 
 def mask_secret(value: str | None) -> str:
-    """Mask a sensitive value for logs or API responses."""
+    """Mask a sensitive value — show first 4 + **** + last 4."""
     if not value:
         return ""
-    if len(value) <= 12:
-        return "***"
-    return f"{value[:8]}***{value[-4:]}"
+    if len(value) <= 8:
+        return value[:2] + "****"
+    return f"{value[:4]}****{value[-4:]}"
 
 
 def mask_mapping(values: dict[str, str] | None) -> dict[str, str]:
@@ -24,7 +24,7 @@ def mask_mapping(values: dict[str, str] | None) -> dict[str, str]:
         elif normalized_key in SENSITIVE_KEYS or any(
             token in normalized_key for token in SENSITIVE_KEYS
         ):
-            masked[key] = "***"
+            masked[key] = mask_secret(value)
         else:
             masked[key] = value
     return masked

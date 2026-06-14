@@ -26,10 +26,10 @@ def test_environment_crud_and_default_switch(client: TestClient, db_session: Ses
     assert first_response.status_code == 201
     first_environment = first_response.json()
     assert first_environment["is_default"] is True
-    assert first_environment["auth_config_masked"]["Authorization"] == "Bearer a***mnop"
+    assert first_environment["auth_config_masked"]["Authorization"] == "Bear****mnop"
     stored_environment = db_session.get(Environment, first_environment["id"])
     assert stored_environment is not None
-    assert stored_environment.auth_config_encrypted["Authorization"] == "Bearer a***mnop"
+    assert stored_environment.auth_config_encrypted["Authorization"] == "Bear****mnop"
 
     second_response = client.post(
         f"/api/projects/{project_id}/environments",
@@ -44,7 +44,7 @@ def test_environment_crud_and_default_switch(client: TestClient, db_session: Ses
     assert second_response.status_code == 201
     second_environment = second_response.json()
     assert second_environment["is_default"] is True
-    assert second_environment["auth_config_masked"]["api_key"] == "***"
+    assert second_environment["auth_config_masked"]["api_key"] == "se****"
 
     list_response = client.get(f"/api/projects/{project_id}/environments")
     assert list_response.status_code == 200

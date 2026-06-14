@@ -70,9 +70,24 @@ export function EnvironmentList() {
 
   // ── create ──
 
+  const validateAuth = (auth: AuthForm, authType: AuthType): boolean => {
+    if (authType === "bearer_token" && auth.token.trim().length < 8) {
+      message.warning("Token 长度不足，建议至少 8 个字符"); return false;
+    }
+    if (authType === "api_key_header" && auth.api_key.trim().length < 8) {
+      message.warning("API Key 长度不足，建议至少 8 个字符"); return false;
+    }
+    if (authType === "basic_auth") {
+      if (!auth.username.trim()) { message.warning("请输入用户名"); return false; }
+      if (auth.password.trim().length < 4) { message.warning("密码长度不足"); return false; }
+    }
+    return true;
+  };
+
   const handleCreate = async () => {
     if (!form.name.trim()) { message.warning("请输入环境名称"); return; }
     if (!form.base_url.trim()) { message.warning("请输入 Base URL"); return; }
+    if (!validateAuth(form, form.auth_type)) return;
     await createEnvironment(pid, {
       name: form.name.trim(), base_url: form.base_url.trim(),
       auth_type: form.auth_type, auth_config: buildAuthConfig(form, form.auth_type),
@@ -102,6 +117,7 @@ export function EnvironmentList() {
     if (!editing) return;
     if (!editForm.name.trim()) { message.warning("名称不能为空"); return; }
     if (!editForm.base_url.trim()) { message.warning("Base URL 不能为空"); return; }
+    if (!validateAuth(editForm, editForm.auth_type)) return;
     await updateEnvironment(editing.id, {
       name: editForm.name.trim(),
       base_url: editForm.base_url.trim(),
