@@ -14,7 +14,11 @@ from app.schemas.test_case import (
 )
 from app.schemas.test_run import TestRunCreate, TestRunRead
 from app.services import environment_service, project_service, test_case_service
-from app.services.test_case_service import EndpointProjectMismatchError
+from app.services.test_case_service import (
+    ApprovePreconditionError,
+    DuplicateNameError,
+    EndpointProjectMismatchError,
+)
 from app.services.test_run_service import (
     assemble_test_cases,
     create_test_run,
@@ -38,6 +42,8 @@ def create_test_case(project_id: int, payload: TestCaseCreate, db: DbSession) ->
         return test_case_service.create_test_case(db, project_id, payload)
     except EndpointProjectMismatchError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except DuplicateNameError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
 @router.get(
@@ -90,6 +96,8 @@ def update_test_case(case_id: int, payload: TestCaseUpdate, db: DbSession) -> Te
         return test_case_service.update_test_case(db, test_case, payload)
     except EndpointProjectMismatchError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except DuplicateNameError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
 @router.delete("/test-cases/{case_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -104,11 +112,14 @@ def delete_test_case(case_id: int, db: DbSession) -> Response:
 
 @router.post("/test-cases/{case_id}/approve", response_model=TestCaseRead)
 def approve_test_case(case_id: int, db: DbSession) -> TestCaseRead:
-    """Approve a test case."""
+    """Approve a test case (validates minimum conditions)."""
     test_case = test_case_service.get_test_case(db, case_id)
     if test_case is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test case not found")
-    return test_case_service.approve_test_case(db, test_case)
+    try:
+        return test_case_service.approve_test_case(db, test_case)
+    except ApprovePreconditionError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
 @router.post("/test-cases/{case_id}/return-to-draft", response_model=TestCaseRead)
@@ -163,10 +174,26 @@ def duplicate_test_case(case_id: int, db: DbSession) -> TestCaseRead:
     status_code=status.HTTP_201_CREATED,
 )
 async def run_test_case(case_id: int, db: DbSession) -> TestRunRead:
-    """Run a single test case immediately."""
+    """Run a single test case immediately (approved only)."""
     test_case = test_case_service.get_test_case(db, case_id)
     if test_case is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test case not found")
+
+    if test_case.status == "draft":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="草稿用例未完成审核，不能执行",
+        )
+    if test_case.status == "pending_review":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="待审核用例不能执行，请先完成审核",
+        )
+    if test_case.status == "disabled":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="已禁用用例不能执行",
+        )
 
     # Find default environment
     envs = environment_service.list_environments(db, test_case.project_id)

@@ -1155,6 +1155,69 @@ npm run build          # ✓ built
 2. 详情 Drawer 中步骤的断言/提取器展示较简化，可进一步优化。
 3. 服务端分页后前端表格排序为当前页内排序（非服务端排序），后续可按需升级。
 
+### 2026-06-14：优化测试用例列表布局、筛选样式、状态流转与编辑入口
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 优化测试用例列表交互与编辑逻辑 |
+| 状态 | DONE |
+| 变更类型 | feature / refactor |
+| 相关模块 | Backend / TestCase / Frontend |
+| 完成人 | Codex |
+| 关联分支 | main |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 后端新增名称唯一性校验：同项目下 name（trim 后）不可重复，返回 409。
+2. 后端 `duplicate_test_case` 智能重名处理：` 副本` → ` 副本 2` → ` 副本 3` …。
+3. 后端审核通过前置条件校验：必须有 name、case_type、≥1 step，每个 step 必须有 method/path/≥1 assertion。
+4. 后端编辑 approved 用例时，若修改 steps/case_type/endpoint_id，自动回退为 draft。
+5. 后端执行接口状态门控：draft/pending_review/disabled 返回 400 明确错误。
+6. 前端新增 `PriorityChip` 组件（P0 浅红/P1 浅橙/P2 浅蓝紫/P3 浅灰紫）。
+7. 前端筛选栏左右布局：左侧搜索+筛选，右侧"新建用例"按钮靠右，flex 布局自适应。
+8. 前端类型和优先级筛选下拉选项统一使用 chip 样式（`CaseTypeCodeTag`/`PriorityChip`）。
+9. 前端执行按钮：非 approved 状态 disabled + Tooltip 说明原因；approved 正常执行。
+10. 前端审核通过：下拉菜单项根据 `canApprove()` 判断是否可选，不满足条件显示禁用+Tooltip。
+11. 前端新增 `TestCaseEditDrawer` 组件（860px Drawer）：
+    - 基本信息：名称、描述、状态(只读)、来源(只读)、类型、优先级、关联接口、标签。
+    - 步骤编辑器：新增/删除步骤，编辑步骤名称/method/path/request_body(JSON)。
+    - 断言编辑器：每步骤支持多断言，类型下拉(10 种)、操作符下拉(9 种)、期望值输入。
+    - 保存时步骤重新编号，断言数量 ≥1 检查。
+
+#### 功能变化
+
+1. 测试用例名称同项目内唯一，复制自动避免重名。
+2. 审核通过前必须满足最小条件（步骤+断言），前后端双重校验。
+3. 非 approved 状态禁止执行，前后端双重门控。
+4. 编辑已审核用例的执行相关内容后状态自动回退为草稿。
+5. 筛选栏布局从混乱的按钮混排改为左右分离。
+6. 类型和优先级在筛选项和表格列中均使用彩色 chip 展示。
+
+#### 影响范围
+
+1. `backend/app/services/test_case_service.py` — 新增名称唯一/审核条件/状态回退/智能重名。
+2. `backend/app/api/routes_test_cases.py` — 新增错误处理、执行状态门控。
+3. `backend/app/tests/unit/test_test_cases.py` — 修复测试适配。
+4. `frontend/src/components/PriorityChip.tsx` — 新增。
+5. `frontend/src/components/TestCaseEditDrawer.tsx` — 新增。
+6. `frontend/src/components/index.ts` — 导出新组件。
+7. `frontend/src/pages/TestCaseList.tsx` — 重写：布局、筛选 chip、执行 guard、审核 check、编辑入口。
+
+#### 验证结果
+
+1. `uv run ruff check .`：通过。
+2. `uv run pytest`：184 passed。
+3. `npm run lint`：通过。
+4. `npm run build`：通过。
+
+#### 遗留问题
+
+1. 编辑 Drawer 中的步骤 request_body 编辑使用 textarea，未集成 Monaco Editor。
+2. 标签编辑使用 Ant Design Select mode="tags"，功能基础。
+3. 未在数据库层面添加 unique(project_id, name) 约束，仅 service 层校验。
+4. 步骤编辑器中的断言 path 字段、提取器编辑尚未提供图形化界面。
+
 ## 6. 设计决策记录
 
 ### 决策记录模板

@@ -10,6 +10,7 @@ import {
   Dropdown,
   Drawer,
   Tag,
+  Tooltip,
   message,
   Descriptions,
 } from "antd";
@@ -43,10 +44,12 @@ import {
   StatusCodeTag,
   SourceCodeTag,
   CaseTypeCodeTag,
+  PriorityChip,
   ErrorBlock,
   Empty,
+  TestCaseEditDrawer,
 } from "../components";
-import { caseTypeLabel, formatDateTime } from "../utils/labels";
+import { formatDateTime } from "../utils/labels";
 
 const STATUSES = ["draft", "pending_review", "approved", "disabled"];
 const SOURCES = ["manual", "ai_generated", "imported", "testpack"];
@@ -80,6 +83,20 @@ function methodTag(method: string) {
   );
 }
 
+/** Check if a test case meets minimum conditions for approval */
+function canApprove(tc: TestCase): { ok: boolean; reason?: string } {
+  if (!tc.name || !tc.name.trim()) return { ok: false, reason: "用例名称为空" };
+  if (tc.status === "disabled") return { ok: false, reason: "已禁用的用例不能直接审核" };
+  if (!tc.steps || tc.steps.length === 0) return { ok: false, reason: "用例缺少执行步骤，不能审核通过" };
+  for (const step of tc.steps) {
+    if (!step.method || !step.method.trim()) return { ok: false, reason: "步骤缺少请求方法，不能审核通过" };
+    if (!step.path || !step.path.trim()) return { ok: false, reason: "步骤缺少请求路径，不能审核通过" };
+    if (!step.assertions || step.assertions.length === 0)
+      return { ok: false, reason: `步骤「${step.name || '未命名'}」缺少断言，不能审核通过` };
+  }
+  return { ok: true };
+}
+
 export function TestCaseList() {
   const { projectId } = useParams<{ projectId: string }>();
   const pid = Number(projectId);
@@ -88,7 +105,6 @@ export function TestCaseList() {
   const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
 
   // Filters
   const [filter, setFilter] = useState({
@@ -107,6 +123,10 @@ export function TestCaseList() {
   // Detail drawer
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailCase, setDetailCase] = useState<TestCase | null>(null);
+
+  // Edit drawer
+  const [editOpen, setEditOpen] = useState(false);
+  const [editCase, setEditCase] = useState<TestCase | null>(null);
 
   // ── Data loading ──────────────────────────────────────────────────────
 
@@ -132,14 +152,10 @@ export function TestCaseList() {
       .finally(() => setLoading(false));
   }, [pid, filter, page, pageSize]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  useEffect(() => { load(); }, [load]);
 
   // Reset to page 1 when filters change
-  useEffect(() => {
-    setPage(1);
-  }, [filter]);
+  useEffect(() => { setPage(1); }, [filter]);
 
   // ── Actions ───────────────────────────────────────────────────────────
 
@@ -148,21 +164,37 @@ export function TestCaseList() {
       message.warning("请输入用例名称");
       return;
     }
-    await createTestCase(pid, {
-      name: newName.trim(),
-      case_type: "api",
-      source: "manual",
-      steps: [{ step_order: 1, name: "步骤 1", method: "GET", path: "/" }],
-    });
-    setNewName("");
-    message.success("用例已创建");
-    load();
+    try {
+      await createTestCase(pid, {
+        name: newName.trim(),
+        case_type: "api",
+        source: "manual",
+        steps: [{
+          step_order: 1, name: "步骤 1", method: "GET", path: "/",
+          assertions: [{ type: "status_code", operator: "eq", expected: 200 }],
+        }],
+      });
+      setNewName("");
+      message.success("用例已创建");
+      load();
+    } catch (e) {
+      message.error(`创建失败：${(e as Error).message}`);
+    }
   };
 
-  const handleApprove = async (id: number) => {
-    await approveTestCase(id);
-    message.success("用例已审核通过");
-    load();
+  const handleApprove = async (tc: TestCase) => {
+    const check = canApprove(tc);
+    if (!check.ok) {
+      message.warning(check.reason);
+      return;
+    }
+    try {
+      await approveTestCase(tc.id);
+      message.success("用例已审核通过");
+      load();
+    } catch (e) {
+      message.error(`审核失败：${(e as Error).message}`);
+    }
   };
 
   const handleReturnToDraft = async (id: number) => {
@@ -184,39 +216,45 @@ export function TestCaseList() {
   };
 
   const handleDuplicate = async (id: number) => {
-    await duplicateTestCase(id);
-    message.success("用例已复制");
-    load();
+    try {
+      await duplicateTestCase(id);
+      message.success("用例已复制");
+      load();
+    } catch (e) {
+      message.error(`复制失败：${(e as Error).message}`);
+    }
   };
 
   const handleRun = async (tc: TestCase) => {
-    if (tc.status === "disabled") {
-      message.error("禁用的用例不可执行");
-      return;
-    }
-    if (tc.status === "draft" || tc.status === "pending_review") {
-      message.warning("当前用例尚未审核，建议审核后执行");
-    }
-    setActionLoading(true);
+    // Guard: only approved can execute
+    if (tc.status !== "approved") return;
+
     try {
       await runTestCase(tc.id);
       message.success(`用例 "${tc.name}" 执行完成`);
     } catch (e) {
       message.error(`执行失败：${(e as Error).message}`);
-    } finally {
-      setActionLoading(false);
     }
   };
 
   const handleDelete = async (id: number) => {
-    await deleteTestCase(id);
-    message.success("用例已删除");
-    load();
+    try {
+      await deleteTestCase(id);
+      message.success("用例已删除");
+      load();
+    } catch (e) {
+      message.error(`删除失败：${(e as Error).message}`);
+    }
   };
 
   const openDetail = (tc: TestCase) => {
     setDetailCase(tc);
     setDetailOpen(true);
+  };
+
+  const openEdit = (tc: TestCase) => {
+    setEditCase(tc);
+    setEditOpen(true);
   };
 
   // ── Render helpers ────────────────────────────────────────────────────
@@ -236,16 +274,33 @@ export function TestCaseList() {
     return <span style={{ color: "#9a94ad" }}>-</span>;
   };
 
+  /** Get tooltip for execute button based on status */
+  const executeTooltip = (tc: TestCase): string => {
+    switch (tc.status) {
+      case "draft": return "草稿用例未完成审核，不能执行";
+      case "pending_review": return "待审核用例不能执行，请先完成审核";
+      case "disabled": return "已禁用用例不能执行";
+      case "approved": return "执行此用例";
+      default: return "不能执行";
+    }
+  };
+
   const renderActions = (tc: TestCase) => {
     const items: MenuProps["items"] = [];
 
     // Approve: draft or pending_review
     if (tc.status === "draft" || tc.status === "pending_review") {
+      const check = canApprove(tc);
       items.push({
         key: "approve",
         icon: <CheckOutlined />,
-        label: "审核通过",
-        onClick: () => handleApprove(tc.id),
+        label: check.ok ? "审核通过" : (
+          <Tooltip title={check.reason}>
+            <span style={{ color: "#9a94ad" }}>审核通过（不满足条件）</span>
+          </Tooltip>
+        ),
+        disabled: !check.ok,
+        onClick: () => { if (check.ok) handleApprove(tc); },
       });
     }
 
@@ -308,43 +363,25 @@ export function TestCaseList() {
       danger: true,
     });
 
+    const canEdit = tc.status !== "disabled";
+
     return (
       <Space size="small">
-        <Button
-          size="small"
-          icon={<EyeOutlined />}
-          onClick={() => openDetail(tc)}
-          title="查看"
-        />
-        <Button size="small" icon={<EditOutlined />} title="编辑" />
-        <Button
-          size="small"
-          icon={<ThunderboltOutlined />}
-          onClick={() => handleRun(tc)}
-          loading={actionLoading}
-          title="执行"
-        />
+        <Button size="small" icon={<EyeOutlined />} onClick={() => openDetail(tc)} title="查看" />
+        <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(tc)} title="编辑" disabled={!canEdit} />
+        <Tooltip title={executeTooltip(tc)}>
+          <Button
+            size="small"
+            icon={<ThunderboltOutlined />}
+            onClick={() => handleRun(tc)}
+            disabled={tc.status !== "approved"}
+            title="执行"
+          />
+        </Tooltip>
         <Dropdown menu={{ items }} trigger={["click"]}>
           <Button size="small" icon={<MoreOutlined />} />
         </Dropdown>
       </Space>
-    );
-  };
-
-  // ── Priority tag ──────────────────────────────────────────────────────
-
-  const priorityTag = (p: string) => {
-    const map: Record<string, { bg: string; c: string }> = {
-      P0: { bg: "#FEF0F1", c: "#E76F7A" },
-      P1: { bg: "#FFF4DE", c: "#D97706" },
-      P2: { bg: "#EAF1FF", c: "#5277D6" },
-      P3: { bg: "#F1F1F4", c: "#8B8797" },
-    };
-    const s = map[p] || { bg: "#F1F1F4", c: "#8B8797" };
-    return (
-      <Tag style={{ background: s.bg, color: s.c, border: "none", fontWeight: 600, borderRadius: 6 }}>
-        {p}
-      </Tag>
     );
   };
 
@@ -364,20 +401,31 @@ export function TestCaseList() {
         </div>
       </div>
 
-      {/* Toolbar */}
-      <div className="soft-toolbar" style={{ marginBottom: 20 }}>
-        <Space wrap>
+      {/* Toolbar — left filters, right button */}
+      <div
+        className="soft-toolbar"
+        style={{
+          marginBottom: 20,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: 16,
+          flexWrap: "wrap",
+        }}
+      >
+        {/* Left: filters */}
+        <Space wrap size="middle">
           <Input
             allowClear
             placeholder="搜索用例名称或描述…"
             value={filter.keyword}
             onChange={(e) => setFilter({ ...filter, keyword: e.target.value })}
-            style={{ width: 220 }}
+            style={{ width: 200 }}
           />
           <Select
             placeholder="全部状态"
             allowClear
-            style={{ width: 120 }}
+            style={{ width: 130 }}
             value={filter.status || undefined}
             onChange={(v) => setFilter({ ...filter, status: v || "" })}
             options={STATUSES.map((s) => ({ value: s, label: <StatusCodeTag status={s} /> }))}
@@ -385,7 +433,7 @@ export function TestCaseList() {
           <Select
             placeholder="全部来源"
             allowClear
-            style={{ width: 120 }}
+            style={{ width: 130 }}
             value={filter.source || undefined}
             onChange={(v) => setFilter({ ...filter, source: v || "" })}
             options={SOURCES.map((s) => ({ value: s, label: <SourceCodeTag source={s} /> }))}
@@ -393,18 +441,18 @@ export function TestCaseList() {
           <Select
             placeholder="全部类型"
             allowClear
-            style={{ width: 130 }}
+            style={{ width: 145 }}
             value={filter.case_type || undefined}
             onChange={(v) => setFilter({ ...filter, case_type: v || "" })}
-            options={CASE_TYPES.map((t) => ({ value: t, label: caseTypeLabel(t) }))}
+            options={CASE_TYPES.map((t) => ({ value: t, label: <CaseTypeCodeTag caseType={t} /> }))}
           />
           <Select
             placeholder="全部优先级"
             allowClear
-            style={{ width: 120 }}
+            style={{ width: 140 }}
             value={filter.priority || undefined}
             onChange={(v) => setFilter({ ...filter, priority: v || "" })}
-            options={PRIORITIES.map((p) => ({ value: p, label: p }))}
+            options={PRIORITIES.map((p) => ({ value: p, label: <PriorityChip priority={p} /> }))}
           />
           <Input
             allowClear
@@ -412,12 +460,14 @@ export function TestCaseList() {
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             onPressEnter={handleCreate}
-            style={{ width: 200 }}
+            style={{ width: 180 }}
           />
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
-            新建用例
-          </Button>
         </Space>
+
+        {/* Right: create button */}
+        <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate} style={{ flexShrink: 0 }}>
+          新建用例
+        </Button>
       </div>
 
       {/* Table */}
@@ -481,7 +531,7 @@ export function TestCaseList() {
                 title: "优先级",
                 dataIndex: "priority",
                 width: 70,
-                render: (v: string) => priorityTag(v),
+                render: (v: string) => <PriorityChip priority={v} />,
               },
               {
                 title: "步骤",
@@ -497,8 +547,7 @@ export function TestCaseList() {
                 dataIndex: "created_at",
                 width: 160,
                 sorter: (a: TestCase, b: TestCase) =>
-                  a.created_at.localeCompare(b.created_at),
-                defaultSortOrder: "descend",
+                  a.created_at.localeCompare(b.created_at), 
                 render: (v: string) => (
                   <code style={{ fontSize: 12, whiteSpace: "nowrap" }}>
                     {formatDateTime(v)}
@@ -537,7 +586,7 @@ export function TestCaseList() {
                 <CaseTypeCodeTag caseType={detailCase.case_type} />
               </Descriptions.Item>
               <Descriptions.Item label="优先级">
-                {priorityTag(detailCase.priority)}
+                <PriorityChip priority={detailCase.priority} />
               </Descriptions.Item>
               <Descriptions.Item label="关联接口">
                 {detailCase.endpoint_method && detailCase.endpoint_path
@@ -618,6 +667,16 @@ export function TestCaseList() {
           </div>
         )}
       </Drawer>
+
+      {/* Edit Drawer */}
+      {editCase && (
+        <TestCaseEditDrawer
+          testCase={editCase}
+          open={editOpen}
+          onClose={() => { setEditOpen(false); setEditCase(null); }}
+          onSaved={load}
+        />
+      )}
     </div>
   );
 }

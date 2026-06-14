@@ -62,6 +62,7 @@ def test_test_case_crud_review_disable_and_duplicate(client: TestClient) -> None
                     "method": "GET",
                     "path": "/items",
                     "timeout_seconds": 20,
+                    "assertions": [{"type": "status_code", "operator": "eq", "expected": 200}],
                 }
             ],
         },

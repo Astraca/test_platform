@@ -1,0 +1,364 @@
+import { useEffect, useState } from "react";
+import {
+  Drawer,
+  Form,
+  Input,
+  Select,
+  Button,
+  Space,
+  Popconfirm,
+  message,
+  Divider,
+  Tag,
+} from "antd";
+import {
+  PlusOutlined,
+  DeleteOutlined,
+} from "@ant-design/icons";
+import { updateTestCase } from "../api/testCases";
+import { listEndpoints } from "../api/endpoints";
+import type { TestCase, TestStep, Endpoint } from "../types/models";
+import { StatusCodeTag, SourceCodeTag, CaseTypeCodeTag, PriorityChip } from "./index";
+
+const CASE_TYPES = ["api", "flow", "auth", "file_upload", "boundary", "negative", "performance_basic", "e2e"];
+const PRIORITIES = ["P0", "P1", "P2", "P3"];
+const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
+interface Props {
+  testCase: TestCase;
+  open: boolean;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) {
+  const [name, setName] = useState("");
+  const [description, setDescription] = useState("");
+  const [caseType, setCaseType] = useState("api");
+  const [priority, setPriority] = useState("P2");
+  const [endpointId, setEndpointId] = useState<number | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
+  const [steps, setSteps] = useState<TestStep[]>([]);
+  const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (open && testCase) {
+      setName(testCase.name);
+      setDescription(testCase.description || "");
+      setCaseType(testCase.case_type);
+      setPriority(testCase.priority);
+      setEndpointId(testCase.endpoint_id);
+      setTags(testCase.tags || []);
+      // Deep-clone steps so we don't mutate original
+      setSteps(testCase.steps.map((s) => ({ ...s, headers: { ...s.headers }, query_params: { ...s.query_params }, request_body: { ...s.request_body }, form_data: { ...s.form_data }, file_refs: { ...s.file_refs }, assertions: s.assertions.map((a) => ({ ...a })), extractors: s.extractors.map((e) => ({ ...e })) })));
+      // Load endpoints for selector
+      listEndpoints(testCase.project_id).then(setEndpoints).catch(() => setEndpoints([]));
+    }
+  }, [open, testCase]);
+
+  const handleSave = async () => {
+    if (!name.trim()) { message.warning("请输入用例名称"); return; }
+    setSaving(true);
+    try {
+      await updateTestCase(testCase.id, {
+        name: name.trim(),
+        description: description.trim() || null,
+        case_type: caseType,
+        priority,
+        endpoint_id: endpointId,
+        tags,
+        steps: steps.map((s, i) => ({
+          step_order: i + 1,
+          name: s.name,
+          method: s.method,
+          path: s.path,
+          headers: s.headers,
+          query_params: s.query_params,
+          request_body: s.request_body,
+          form_data: s.form_data,
+          file_refs: s.file_refs,
+          assertions: s.assertions,
+          extractors: s.extractors,
+          continue_on_failure: s.continue_on_failure,
+          timeout_seconds: s.timeout_seconds,
+        })),
+      });
+      message.success("用例已保存");
+      onSaved();
+      onClose();
+    } catch (e) {
+      message.error(`保存失败：${(e as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const addStep = () => {
+    setSteps([...steps, {
+      id: -Date.now(), // temp negative id for key
+      test_case_id: testCase.id,
+      step_order: steps.length + 1,
+      name: `步骤 ${steps.length + 1}`,
+      method: "GET",
+      path: "/",
+      headers: {},
+      query_params: {},
+      request_body: {},
+      form_data: {},
+      file_refs: {},
+      assertions: [{ type: "status_code", operator: "eq", expected: 200 }],
+      extractors: [],
+      continue_on_failure: false,
+      timeout_seconds: null,
+      created_at: "",
+      updated_at: "",
+    }]);
+  };
+
+  const updateStep = (idx: number, patch: Partial<TestStep>) => {
+    setSteps(steps.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
+  };
+
+  const deleteStep = (idx: number) => {
+    if (steps.length <= 1) { message.warning("至少保留一个步骤"); return; }
+    setSteps(steps.filter((_, i) => i !== idx));
+  };
+
+  const addAssertion = (stepIdx: number) => {
+    const s = steps[stepIdx];
+    const updated = { ...s, assertions: [...s.assertions, { type: "status_code", operator: "eq", expected: 200 }] };
+    setSteps(steps.map((st, i) => (i === stepIdx ? updated : st)));
+  };
+
+  const deleteAssertion = (stepIdx: number, asIdx: number) => {
+    const s = steps[stepIdx];
+    if (s.assertions.length <= 1) { message.warning("每个步骤至少需要一个断言"); return; }
+    const updated = { ...s, assertions: s.assertions.filter((_, i) => i !== asIdx) };
+    setSteps(steps.map((st, i) => (i === stepIdx ? updated : st)));
+  };
+
+  const updateAssertion = (stepIdx: number, asIdx: number, patch: Record<string, unknown>) => {
+    const s = steps[stepIdx];
+    const assertions = s.assertions.map((a, i) => (i === asIdx ? { ...a, ...patch } : a));
+    setSteps(steps.map((st, i) => (i === stepIdx ? { ...st, assertions } : st)));
+  };
+
+  // ── Render ────────────────────────────────────────────────────────
+
+  return (
+    <Drawer
+      title="编辑测试用例"
+      open={open}
+      onClose={onClose}
+      width={860}
+      destroyOnClose
+      extra={
+        <Space>
+          <Button onClick={onClose}>取消</Button>
+          <Button type="primary" onClick={handleSave} loading={saving}>保存</Button>
+        </Space>
+      }
+    >
+      {/* ── Basic Info ──────────────────────────────────────────────── */}
+      <div style={{ marginBottom: 24 }}>
+        <h4 style={{ color: "#6F5ED6", fontWeight: 600, margin: "0 0 12px", fontSize: 14 }}>基本信息</h4>
+        <Form layout="vertical" size="middle">
+          <Form.Item label="名称" required>
+            <Input allowClear value={name} onChange={(e) => setName(e.target.value)} placeholder="测试用例名称" />
+          </Form.Item>
+          <Form.Item label="描述">
+            <Input.TextArea allowClear value={description} onChange={(e) => setDescription(e.target.value)} placeholder="可选描述" rows={2} />
+          </Form.Item>
+          <div style={{ display: "flex", gap: 16 }}>
+            <div style={{ flex: 1 }}>
+              <Form.Item label="状态">
+                <div><StatusCodeTag status={testCase.status} /></div>
+              </Form.Item>
+            </div>
+            <div style={{ flex: 1 }}>
+              <Form.Item label="来源">
+                <div><SourceCodeTag source={testCase.source} /></div>
+              </Form.Item>
+            </div>
+            <div style={{ flex: 1 }}>
+              <Form.Item label="类型">
+                <Select value={caseType} onChange={setCaseType} options={CASE_TYPES.map((t) => ({ value: t, label: <CaseTypeCodeTag caseType={t} /> }))} />
+              </Form.Item>
+            </div>
+            <div style={{ flex: 1 }}>
+              <Form.Item label="优先级">
+                <Select value={priority} onChange={setPriority} options={PRIORITIES.map((p) => ({ value: p, label: <PriorityChip priority={p} /> }))} />
+              </Form.Item>
+            </div>
+          </div>
+          <Form.Item label="关联接口">
+            <Select
+              allowClear
+              showSearch
+              placeholder="选择接口（可选）"
+              value={endpointId}
+              onChange={setEndpointId}
+              filterOption={(input, option) => {
+                const label = option?.label as string || "";
+                return label.toLowerCase().includes(input.toLowerCase());
+              }}
+              options={endpoints.map((ep) => ({
+                value: ep.id,
+                label: `${ep.method} ${ep.path}`,
+              }))}
+            />
+          </Form.Item>
+          <Form.Item label="标签">
+            <Select
+              mode="tags"
+              placeholder="输入标签后回车"
+              value={tags}
+              onChange={setTags}
+              style={{ width: "100%" }}
+            />
+          </Form.Item>
+        </Form>
+      </div>
+
+      <Divider style={{ borderColor: "#ebe7ff", margin: "0 0 24px" }} />
+
+      {/* ── Steps ────────────────────────────────────────────────────── */}
+      <div style={{ marginBottom: 12, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <h4 style={{ color: "#6F5ED6", fontWeight: 600, margin: 0, fontSize: 14 }}>测试步骤（{steps.length}）</h4>
+        <Button size="small" type="dashed" icon={<PlusOutlined />} onClick={addStep}>新增步骤</Button>
+      </div>
+
+      {steps.map((step, idx) => (
+        <div
+          key={step.id || idx}
+          style={{
+            background: "#faf8ff",
+            border: "1px solid #ebe7ff",
+            borderRadius: 14,
+            padding: 16,
+            marginBottom: 12,
+          }}
+        >
+          <div style={{ display: "flex", gap: 12, marginBottom: 12, alignItems: "center" }}>
+            <Tag style={{ background: "#F0EDFF", color: "#6F5ED6", border: "none", fontWeight: 600, borderRadius: 6 }}>
+              步骤 {idx + 1}
+            </Tag>
+            <Input
+              size="small"
+              placeholder="步骤名称"
+              value={step.name}
+              onChange={(e) => updateStep(idx, { name: e.target.value })}
+              style={{ flex: 1 }}
+            />
+            <Select
+              size="small"
+              value={step.method}
+              onChange={(v) => updateStep(idx, { method: v })}
+              style={{ width: 100 }}
+              options={METHODS.map((m) => ({ value: m, label: m }))}
+            />
+            <Input
+              size="small"
+              placeholder="/api/path"
+              value={step.path}
+              onChange={(e) => updateStep(idx, { path: e.target.value })}
+              style={{ flex: 1 }}
+            />
+            {steps.length > 1 && (
+              <Popconfirm title="删除此步骤？" onConfirm={() => deleteStep(idx)}>
+                <Button size="small" danger icon={<DeleteOutlined />} />
+              </Popconfirm>
+            )}
+          </div>
+
+          {/* Request body */}
+          <div style={{ marginBottom: 12 }}>
+            <span style={{ fontSize: 12, color: "#6D6780", fontWeight: 500 }}>请求体 (JSON)：</span>
+            <Input.TextArea
+              size="small"
+              rows={3}
+              placeholder='{"key": "value"}'
+              value={typeof step.request_body === "object" && Object.keys(step.request_body).length > 0
+                ? JSON.stringify(step.request_body, null, 2)
+                : ""}
+              onChange={(e) => {
+                try {
+                  const parsed = e.target.value.trim() ? JSON.parse(e.target.value) : {};
+                  updateStep(idx, { request_body: parsed });
+                } catch {
+                  // Allow editing even if JSON is invalid; save will catch it
+                }
+              }}
+              style={{ fontFamily: "monospace", fontSize: 12, marginTop: 4 }}
+            />
+          </div>
+
+          {/* Assertions */}
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+              <span style={{ fontSize: 12, color: "#6D6780", fontWeight: 500 }}>断言（{step.assertions.length}）：</span>
+              <Button size="small" type="dashed" onClick={() => addAssertion(idx)} style={{ fontSize: 11 }}>
+                + 断言
+              </Button>
+            </div>
+            {step.assertions.map((as, asIdx) => (
+              <div key={asIdx} style={{ display: "flex", gap: 8, marginBottom: 6, alignItems: "center" }}>
+                <Select
+                  size="small"
+                  value={as.type}
+                  onChange={(v) => updateAssertion(idx, asIdx, { type: v })}
+                  style={{ width: 130 }}
+                  options={[
+                    { value: "status_code", label: "状态码" },
+                    { value: "response_time", label: "响应时间" },
+                    { value: "json_path_exists", label: "JSONPath 存在" },
+                    { value: "json_path_value", label: "JSONPath 值" },
+                    { value: "json_path_type", label: "JSONPath 类型" },
+                    { value: "body_contains", label: "正文包含" },
+                    { value: "json_array_length", label: "数组长度" },
+                    { value: "header_exists", label: "Header 存在" },
+                    { value: "header_value", label: "Header 值" },
+                    { value: "regex", label: "正则匹配" },
+                  ]}
+                />
+                <Select
+                  size="small"
+                  value={as.operator || "eq"}
+                  onChange={(v) => updateAssertion(idx, asIdx, { operator: v })}
+                  style={{ width: 90 }}
+                  options={[
+                    { value: "eq", label: "=" },
+                    { value: "ne", label: "≠" },
+                    { value: "gt", label: ">" },
+                    { value: "gte", label: "≥" },
+                    { value: "lt", label: "<" },
+                    { value: "lte", label: "≤" },
+                    { value: "contains", label: "包含" },
+                    { value: "not_contains", label: "不包含" },
+                    { value: "regex", label: "正则" },
+                  ]}
+                />
+                <Input
+                  size="small"
+                  placeholder="期望值"
+                  value={as.expected !== undefined ? String(as.expected) : ""}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    // Try to parse as number
+                    const num = Number(v);
+                    updateAssertion(idx, asIdx, { expected: isNaN(num) ? v : num });
+                  }}
+                  style={{ width: 100 }}
+                />
+                {step.assertions.length > 1 && (
+                  <Button size="small" danger icon={<DeleteOutlined />} onClick={() => deleteAssertion(idx, asIdx)} />
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+    </Drawer>
+  );
+}

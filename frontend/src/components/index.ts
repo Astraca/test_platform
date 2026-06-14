@@ -3,6 +3,8 @@ export { StatusBadge } from "./StatusBadge";
 export { StatusCodeTag } from "./StatusCodeTag";
 export { SourceCodeTag } from "./SourceCodeTag";
 export { CaseTypeCodeTag } from "./CaseTypeCodeTag";
+export { PriorityChip } from "./PriorityChip";
+export { TestCaseEditDrawer } from "./TestCaseEditDrawer";
 export { Loading } from "./Loading";
 export { Empty } from "./Empty";
 export { ErrorBlock } from "./ErrorBlock";

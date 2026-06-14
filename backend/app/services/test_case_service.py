@@ -17,9 +17,75 @@ class EndpointProjectMismatchError(ValueError):
     """Raised when an endpoint does not belong to the requested project."""
 
 
+class DuplicateNameError(ValueError):
+    """Raised when a test case name already exists in the same project."""
+
+
+class ApprovePreconditionError(ValueError):
+    """Raised when a test case does not meet minimum conditions for approval."""
+
+
+def _check_name_unique(
+    db: Session, project_id: int, name: str, exclude_id: int | None = None
+) -> None:
+    """Raise DuplicateNameError if the trimmed name already exists in the project."""
+    trimmed = name.strip()
+    stmt = select(TestCase).where(
+        TestCase.project_id == project_id, TestCase.name == trimmed
+    )
+    if exclude_id is not None:
+        stmt = stmt.where(TestCase.id != exclude_id)
+    existing = db.scalars(stmt).first()
+    if existing is not None:
+        raise DuplicateNameError("当前项目下已存在同名测试用例")
+
+
+def _validate_approvable(test_case: TestCase) -> None:
+    """Raise ApprovePreconditionError if the test case cannot be approved."""
+    if not test_case.name or not test_case.name.strip():
+        raise ApprovePreconditionError("用例名称为空，不能审核通过")
+    if not test_case.case_type:
+        raise ApprovePreconditionError("用例类型为空，不能审核通过")
+    if not test_case.steps:
+        raise ApprovePreconditionError("用例缺少执行步骤，不能审核通过")
+    for step in test_case.steps:
+        if not step.method or not step.method.strip():
+            raise ApprovePreconditionError("步骤缺少请求方法，不能审核通过")
+        if not step.path or not step.path.strip():
+            raise ApprovePreconditionError("步骤缺少请求路径，不能审核通过")
+        if not step.assertions:
+            raise ApprovePreconditionError(
+                f"步骤「{step.name or step.path or '未命名'}」缺少断言，不能审核通过"
+            )
+
+
+def _should_rollback_on_edit(payload: TestCaseUpdate) -> bool:
+    """Return True if the update touches execution-relevant fields."""
+    structural_keys = {
+        "steps", "case_type", "endpoint_id",
+    }
+    payload_dict = payload.model_dump(exclude_unset=True)
+    return bool(structural_keys & set(payload_dict.keys()))
+
+
+def _resolve_duplicate_name(db: Session, project_id: int, base_name: str) -> str:
+    """Return a unique name by appending ' 副本', ' 副本 2', etc. if needed."""
+    candidate = base_name
+    idx = 1
+    while True:
+        stmt = select(TestCase).where(
+            TestCase.project_id == project_id, TestCase.name == candidate
+        )
+        if db.scalars(stmt).first() is None:
+            return candidate
+        idx += 1
+        candidate = f"{base_name} {idx}"
+
+
 def create_test_case(db: Session, project_id: int, payload: TestCaseCreate) -> TestCase:
     """Create a test case with optional steps."""
     validate_endpoint(db, project_id, payload.endpoint_id)
+    _check_name_unique(db, project_id, payload.name)
     data = payload.model_dump(exclude={"steps"})
     test_case = TestCase(project_id=project_id, **data)
     test_case.steps = build_steps(payload.steps)
@@ -110,10 +176,18 @@ def update_test_case(db: Session, test_case: TestCase, payload: TestCaseUpdate) 
     values = payload.model_dump(exclude_unset=True, exclude={"steps"})
     if "endpoint_id" in values:
         validate_endpoint(db, test_case.project_id, values["endpoint_id"])
+    if "name" in values:
+        _check_name_unique(db, test_case.project_id, values["name"], exclude_id=test_case.id)
     for field, value in values.items():
         setattr(test_case, field, value)
+
     if payload.steps is not None:
         test_case.steps = build_steps(payload.steps)
+
+    # Roll back approved status when structural fields are edited
+    if test_case.status == "approved" and _should_rollback_on_edit(payload):
+        test_case.status = "draft"
+
     db.commit()
     db.refresh(test_case)
     return test_case
@@ -126,7 +200,10 @@ def delete_test_case(db: Session, test_case: TestCase) -> None:
 
 
 def approve_test_case(db: Session, test_case: TestCase) -> TestCase:
-    """Approve a test case."""
+    """Approve a test case after validating minimum conditions."""
+    if test_case.status == "disabled":
+        raise ApprovePreconditionError("已禁用的用例不能直接审核通过，请先启用")
+    _validate_approvable(test_case)
     test_case.status = "approved"
     db.commit()
     db.refresh(test_case)
@@ -158,11 +235,13 @@ def enable_test_case(db: Session, test_case: TestCase) -> TestCase:
 
 
 def duplicate_test_case(db: Session, test_case: TestCase) -> TestCase:
-    """Duplicate a test case and its steps."""
+    """Duplicate a test case and its steps, with unique name."""
+    base_name = f"{test_case.name} 副本"
+    unique_name = _resolve_duplicate_name(db, test_case.project_id, base_name)
     duplicated = TestCase(
         project_id=test_case.project_id,
         endpoint_id=test_case.endpoint_id,
-        name=f"{test_case.name} 副本",
+        name=unique_name,
         description=test_case.description,
         case_type=test_case.case_type,
         priority=test_case.priority,
