@@ -60,7 +60,7 @@ export function TestCaseList() {
 
       <div className="soft-toolbar" style={{ marginBottom: 20 }}>
         <Space wrap>
-          <Input placeholder="用例名称" value={newName}
+          <Input allowClear placeholder="用例名称" value={newName}
             onChange={(e) => setNewName(e.target.value)} onPressEnter={handleCreate}
             style={{ width: 240 }} />
           <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>新建用例</Button>

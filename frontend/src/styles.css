@@ -217,7 +217,6 @@ body {
 .ant-modal-footer {
   border-top: 2px dotted var(--color-border-soft) !important;
   padding: 10px 0px!important;
-  margin: 0 auto;
 }
 /* ── Utility ────────────────────────────────────────────────────────── */
 .muted {

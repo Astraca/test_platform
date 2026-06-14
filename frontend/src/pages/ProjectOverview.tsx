@@ -69,9 +69,9 @@ export function ProjectOverview() {
         onCancel={() => setEditOpen(false)} okText="保存" cancelText="取消"
         destroyOnClose>
         <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-          <Input placeholder="项目名称" value={editForm.name}
+          <Input allowClear placeholder="项目名称" value={editForm.name}
             onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
-          <Input.TextArea placeholder="项目描述（可选）" value={editForm.description}
+          <Input.TextArea allowClear placeholder="项目描述（可选）" value={editForm.description}
             onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} rows={3} />
           <Select value={editForm.project_type} onChange={(v) => setEditForm({ ...editForm, project_type: v })}
             style={{ width: "100%" }} options={PROJECT_TYPES.map((t) => ({ value: t, label: t }))} />

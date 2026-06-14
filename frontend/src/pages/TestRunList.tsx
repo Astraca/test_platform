@@ -52,7 +52,7 @@ export function TestRunList() {
 
       <div className="soft-toolbar" style={{ marginBottom: 20 }}>
         <Space wrap>
-          <Input placeholder="执行名称" value={form.name}
+          <Input allowClear placeholder="执行名称" value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             onPressEnter={handleRun} style={{ width: 200 }} />
           <Select placeholder="选择环境" style={{ width: 180 }} value={form.environment_id || undefined}

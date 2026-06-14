@@ -58,9 +58,9 @@ export function AiRecordList() {
       <Modal title="AI 生成测试用例" open={genOpen} onOk={handleGenerate}
         onCancel={() => setGenOpen(false)} okText="生成" cancelText="取消">
         <Space direction="vertical" style={{ width: "100%" }}>
-          <Input placeholder="接口 ID" value={genForm.endpointId}
+          <Input allowClear placeholder="接口 ID" value={genForm.endpointId}
             onChange={(e) => setGenForm({ ...genForm, endpointId: e.target.value })} />
-          <Input placeholder="生成数量 (1-10)" value={genForm.count}
+          <Input allowClear placeholder="生成数量 (1-10)" value={genForm.count}
             onChange={(e) => setGenForm({ ...genForm, count: e.target.value })} />
         </Space>
       </Modal>

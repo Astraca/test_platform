@@ -74,10 +74,10 @@ export function EnvironmentList() {
 
       <div className="soft-toolbar" style={{ marginBottom: 20 }}>
         <Space wrap>
-          <Input placeholder="环境名称" value={form.name}
+          <Input allowClear placeholder="环境名称" value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             onPressEnter={handleCreate} style={{ width: 140 }} />
-          <Input placeholder="Base URL，例如 http://localhost:8000" value={form.base_url}
+          <Input allowClear placeholder="Base URL，例如 http://localhost:8000" value={form.base_url}
             onChange={(e) => setForm({ ...form, base_url: e.target.value })}
             onPressEnter={handleCreate} style={{ width: 260 }} />
           <Select value={form.auth_type} onChange={(v) => setForm({ ...form, auth_type: v })} style={{ width: 140 }}
@@ -90,27 +90,27 @@ export function EnvironmentList() {
             ]} />
 
           {form.auth_type === "bearer_token" && (
-            <Input placeholder="Token 值" value={form.token}
+            <Input allowClear placeholder="Token 值" value={form.token}
               onChange={(e) => setForm({ ...form, token: e.target.value })}
               onPressEnter={handleCreate} style={{ width: 220 }} />
           )}
           {form.auth_type === "api_key_header" && (
-            <Input placeholder="API Key 值（请求头 X-API-Key）" value={form.api_key}
+            <Input allowClear placeholder="API Key 值（请求头 X-API-Key）" value={form.api_key}
               onChange={(e) => setForm({ ...form, api_key: e.target.value })}
               onPressEnter={handleCreate} style={{ width: 240 }} />
           )}
           {form.auth_type === "basic_auth" && (
             <>
-              <Input placeholder="用户名" value={form.username}
+              <Input allowClear placeholder="用户名" value={form.username}
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
                 style={{ width: 140 }} />
-              <Input.Password placeholder="密码" value={form.password}
+              <Input.Password allowClear placeholder="密码" value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 onPressEnter={handleCreate} style={{ width: 160 }} />
             </>
           )}
           {form.auth_type === "cookie" && (
-            <Input placeholder="Cookie 字符串" value={form.cookie}
+            <Input allowClear placeholder="Cookie 字符串" value={form.cookie}
               onChange={(e) => setForm({ ...form, cookie: e.target.value })}
               onPressEnter={handleCreate} style={{ width: 300 }} />
           )}

@@ -61,7 +61,7 @@ export function TestSuiteList() {
 
       <div className="soft-toolbar" style={{ marginBottom: 20 }}>
         <Space>
-          <Input placeholder="套件名称" value={newName}
+          <Input allowClear placeholder="套件名称" value={newName}
             onChange={(e) => setNewName(e.target.value)} onPressEnter={handleCreate}
             style={{ width: 220 }} />
           <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>新建套件</Button>
@@ -70,7 +70,7 @@ export function TestSuiteList() {
 
       <Modal title="添加用例" open={!!addingCase} onOk={handleAddCase}
         onCancel={() => setAddingCase(null)} okText="添加" cancelText="取消">
-        <Input placeholder="输入用例 ID" value={addingCase?.caseId || ""}
+        <Input allowClear placeholder="输入用例 ID" value={addingCase?.caseId || ""}
           onChange={(e) => setAddingCase({ ...addingCase!, caseId: e.target.value })}
           onPressEnter={handleAddCase} />
       </Modal>
