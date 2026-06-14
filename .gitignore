@@ -9,6 +9,9 @@ htmlcov/
 dist/
 build/
 
+# SQLite
+*.db
+
 # Node
 node_modules/
 dist/

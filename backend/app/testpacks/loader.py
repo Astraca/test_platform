@@ -14,7 +14,7 @@ from app.schemas.testpack import (
     TestPackSuiteDef,
 )
 
-_TESTPACKS_ROOT = Path(__file__).resolve().parent.parent.parent.parent.parent / "testpacks"
+_TESTPACKS_ROOT = Path(__file__).resolve().parent.parent.parent.parent / "testpacks"
 
 
 def _find_testpack_root() -> Path:
