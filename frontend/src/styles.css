@@ -228,11 +228,19 @@ body {
   background: #faf8ff !important;
   transition: all 0.2s ease;
   box-sizing: border-box !important;
-  height: 260px;
+  height: 260px !important;
+}
+
+.ant-upload-drag .ant-upload-btn {
+  padding: 0 !important;
+}
+
+.ant-upload-drag .ant-upload-drag-container {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  height: 100%;
 }
 
 .ant-upload-drag:hover {
