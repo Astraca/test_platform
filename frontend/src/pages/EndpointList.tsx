@@ -131,11 +131,11 @@ export function EndpointList() {
                   const allOn = data.every((ep) => ep.enabled);
                   const allOff = data.every((ep) => !ep.enabled);
                   if (allOn) {
-                    return <CloseCircleFilled style={{ color: "#E76F7A", fontSize: 19, cursor: "pointer" }}
+                    return <CheckCircleFilled style={{ color: "#5BB98C", fontSize: 19, cursor: "pointer" }}
                       onClick={() => handleEnableAll(false)} title="全部禁用" />;
                   }
                   if (allOff) {
-                    return <CheckCircleFilled style={{ color: "#5BB98C", fontSize: 19, cursor: "pointer" }}
+                    return <CloseCircleFilled style={{ color: "#E76F7A", fontSize: 19, cursor: "pointer" }}
                       onClick={() => handleEnableAll(true)} title="全部启用" />;
                   }
                   return <MinusCircleFilled style={{ color: "#9A94AD", fontSize: 19, cursor: "pointer" }}
