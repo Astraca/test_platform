@@ -16,52 +16,86 @@ interface FieldRow {
 const FIELD_TYPES = ["string", "number", "integer", "boolean", "array", "object"];
 
 /** Convert OpenAPI schema to FieldRow[] */
-/** Extract the first JSON body/response schema from various OpenAPI formats */
-function extractJsonSchema(raw: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
-  if (!raw || typeof raw !== "object") return null;
+/** Deep-search for the first {type:object, properties:{...}} inside any nested structure */
+function findObjectSchema(obj: unknown, depth = 0): Record<string, unknown> | null {
+  if (!obj || typeof obj !== "object" || depth > 8) return null;
+  const o = obj as Record<string, unknown>;
 
-  // 1) Already a JSON Schema: { type: "object", properties: {...} }
-  if (raw.properties && typeof raw.properties === "object") return raw as Record<string, unknown>;
+  // Direct JSON Schema
+  if (o.type === "object" && o.properties && typeof o.properties === "object") return o;
 
-  // 2) OpenAPI requestBody: { requestBody: { content: { "application/json": { schema: {...} } } } }
-  const rb = raw.requestBody as Record<string, unknown> | undefined;
-  if (rb) {
-    const content = rb.content as Record<string, Record<string, unknown>> | undefined;
-    if (content) {
-      const jsonContent = content["application/json"] || Object.values(content)[0];
-      if (jsonContent?.schema) return jsonContent.schema as Record<string, unknown>;
+  // Recurse into common wrapper keys
+  for (const key of ["schema", "items", "content", "requestBody", "responses"]) {
+    const v = o[key];
+    if (v && typeof v === "object") {
+      const found = findObjectSchema(v, depth + 1);
+      if (found) return found;
     }
   }
 
-  // 3) OpenAPI response: { "200": { content: { "application/json": { schema: {...} } } } }
-  const statusCodes = Object.keys(raw).filter((k) => k.startsWith("2"));
-  for (const code of statusCodes) {
-    const resp = raw[code] as Record<string, unknown>;
-    const content = resp?.content as Record<string, Record<string, unknown>> | undefined;
-    if (content) {
-      const jsonContent = content["application/json"] || Object.values(content)[0];
-      if (jsonContent?.schema) return jsonContent.schema as Record<string, unknown>;
+  // Check if this object has numeric keys (like "200") → response wrapper
+  const keys = Object.keys(o);
+  const numericKeys = keys.filter((k) => /^\d/.test(k));
+  for (const k of numericKeys) {
+    const found = findObjectSchema(o[k], depth + 1);
+    if (found) return found;
+  }
+
+  // Recurse into any sub-object that might contain a schema
+  for (const [k, v] of Object.entries(o)) {
+    if (v && typeof v === "object" && !Array.isArray(v) && !numericKeys.includes(k)) {
+      const found = findObjectSchema(v, depth + 1);
+      if (found) return found;
     }
   }
 
   return null;
 }
 
-function schemaToRows(schema: Record<string, unknown> | null | undefined): FieldRow[] {
-  const inner = extractJsonSchema(schema);
-  if (!inner) return [];
-  const props = inner.properties as Record<string, Record<string, unknown>> | undefined;
-  if (!props) return [];
-  const required: string[] = (inner.required as string[]) || [];
+/** Build FieldRows from OpenAPI parameters array */
+function paramsToRows(raw: Record<string, unknown> | null | undefined): FieldRow[] {
+  if (!raw || typeof raw !== "object") return [];
+  const params = (raw as Record<string, unknown>).parameters;
+  if (!Array.isArray(params)) return [];
   let idx = 0;
-  return Object.entries(props).map(([name, def]) => ({
-    key: String(idx++),
-    name,
-    type: String(def.type || "string"),
-    required: required.includes(name),
-    description: String(def.description || ""),
-    example: String(def.example || ""),
-  }));
+  return params
+    .filter((p: Record<string, unknown>) => p && p.name && p.in !== "header")
+    .map((p: Record<string, unknown>) => {
+      const schema = (p.schema || {}) as Record<string, unknown>;
+      return {
+        key: String(idx++),
+        name: String(p.name || ""),
+        type: String(schema.type || "string"),
+        required: Boolean(p.required),
+        description: String(p.description || ""),
+        example: String(schema.example || p.example || ""),
+      };
+    });
+}
+
+function schemaToRows(schema: Record<string, unknown> | null | undefined): FieldRow[] {
+  if (!schema || typeof schema !== "object") return [];
+
+  // Try to find a JSON Schema anywhere in the structure
+  const inner = findObjectSchema(schema);
+  if (inner) {
+    const props = inner.properties as Record<string, Record<string, unknown>> | undefined;
+    if (props) {
+      const required: string[] = (inner.required as string[]) || [];
+      let idx = 0;
+      return Object.entries(props).map(([name, def]) => ({
+        key: String(idx++),
+        name,
+        type: String(def.type || "string"),
+        required: required.includes(name),
+        description: String(def.description || ""),
+        example: String(def.example || ""),
+      }));
+    }
+  }
+
+  // Fallback: try extracting OpenAPI parameters
+  return paramsToRows(schema);
 }
 
 /** Convert FieldRow[] back to OpenAPI schema */
@@ -167,7 +201,13 @@ export function EndpointSchemaEditModal({ endpoint, open, onClose, onSaved }: Pr
 
   const tabContent = (rows: FieldRow[], setRows: (r: FieldRow[]) => void) => (
     <div>
-      {rows.length === 0 && <p className="muted" style={{ textAlign: "center", padding: 24 }}>暂无字段，点击下方按钮新增</p>}
+      {rows.length === 0 && (
+        <p className="muted" style={{ textAlign: "center", padding: 24 }}>
+          暂无字段 — 导入的 OpenAPI 中可能未包含 JSON Schema 定义，或该接口为 GET 请求无请求体。
+          <br />
+          点击下方按钮可手动添加字段。
+        </p>
+      )}
       <Table<FieldRow> dataSource={rows} rowKey="key" pagination={false} size="small"
         columns={columns(rows, setRows)} scroll={{ x: 700 }}
         locale={{ emptyText: "暂无字段" }} />
