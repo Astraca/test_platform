@@ -58,6 +58,9 @@ export function OpenApiCodeEditor({ value, language, onChange, height = 320 }: P
           autoClosingQuotes: "always",
           matchBrackets: "always",
           scrollBeyondLastLine: false,
+          scrollbar: {
+            alwaysConsumeMouseWheel: false,
+          },
           fontSize: 13,
           fontFamily: "JetBrains Mono, Consolas, Monaco, monospace",
           renderLineHighlight: "line",

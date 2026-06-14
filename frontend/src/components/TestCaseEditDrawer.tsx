@@ -267,11 +267,11 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
   // ── Step helpers ────────────────────────────────────────────────────
 
   const addStep = () => {
-    setSteps([...steps, {
+    setSteps([{
       id: -Date.now(),
       test_case_id: testCase.id,
-      step_order: steps.length + 1,
-      name: `步骤 ${steps.length + 1}`,
+      step_order: 1,
+      name: `步骤 1`,
       method: "GET",
       path: "/",
       headers: {},
@@ -285,7 +285,13 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
       timeout_seconds: null,
       created_at: "",
       updated_at: "",
-    }]);
+    }, ...steps]);
+    // Shift rawBodyTexts indices
+    const newTexts: Record<number, string> = {};
+    Object.entries(rawBodyTexts).forEach(([k, v]) => {
+      newTexts[Number(k) + 1] = v;
+    });
+    setRawBodyTexts(newTexts);
   };
 
   const updateStep = (idx: number, patch: Partial<TestStep>) => {
@@ -334,6 +340,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
       width={860}
       keyboard={false}
       maskClosable={false}
+      styles={{ body: { paddingTop: 0 } }}
       extra={
         <Space>
           <Button onClick={doClose}>取消</Button>
@@ -341,6 +348,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
         </Space>
       }
     >
+      <div style={{ paddingTop: 24 }} />
       {/* ── Basic Info ──────────────────────────────────────────────── */}
       <div style={{ marginBottom: 24 }}>
         <h4 style={{ color: "#6F5ED6", fontWeight: 600, margin: "0 0 12px", fontSize: 14 }}>基本信息</h4>
@@ -446,7 +454,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
             marginBottom: 12,
           }}
         >
-          <div style={{ display: "flex", gap: 10, marginBottom: 12, alignItems: "center", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", gap: 10, marginBottom: 20, alignItems: "center", flexWrap: "wrap" }}>
             <Tag style={{ background: "#F0EDFF", color: "#6F5ED6", border: "none", fontWeight: 600, borderRadius: 6 }}>
               步骤 {idx + 1}
             </Tag>

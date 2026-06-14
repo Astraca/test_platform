@@ -109,6 +109,11 @@ export function JsonCodeEditor({ value, onChange, height = 160, readOnly }: Prop
             autoClosingQuotes: "always",
             matchBrackets: "always",
             scrollBeyondLastLine: false,
+            scrollbar: {
+              alwaysConsumeMouseWheel: false,
+            },
+            overviewRulerLanes: 0,
+            hideCursorInOverviewRuler: true,
             fontSize: 13,
             fontFamily: "JetBrains Mono, Consolas, Monaco, monospace",
             renderLineHighlight: "line",

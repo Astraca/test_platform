@@ -97,7 +97,7 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
   );
 
   return (
-    <div>
+    <div style={{ position: "relative" }}>
       <AutoComplete
         value={inputValue}
         disabled={disabled}
@@ -113,7 +113,6 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
           onChange({ method: epMethod, path: epPath, endpointId: epId });
         }}
         onBlur={() => {
-          // When user types manually, emit the value
           if (inputValue && inputValue !== path) {
             const ep = endpoints.find((e) => e.path === inputValue);
             onChange({
@@ -131,7 +130,17 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
         filterOption={false}
       />
       {path && path.startsWith("/") && !matchedEp && (
-        <div style={{ fontSize: 11, color: "#9a94ad", marginTop: 4, paddingLeft: 2 }}>
+        <div
+          style={{
+            fontSize: 10,
+            color: "#9a94ad",
+            position: "absolute",
+            top: "100%",
+            left: 0,
+            whiteSpace: "nowrap",
+            marginTop: 2,
+          }}
+        >
           该路径未关联接口资产，不参与接口覆盖率统计
         </div>
       )}

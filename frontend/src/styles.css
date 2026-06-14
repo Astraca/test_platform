@@ -67,35 +67,42 @@ body {
   scrollbar-color: #cebeff transparent;
 }
 
-/* Ant Design overlay scrollbars (Select dropdown, Dropdown menu, etc.) */
-.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar,
+/* Ant Design overlay scrollbars (Select dropdown, AutoComplete, Dropdown menu, etc.) */
+.ant-select-dropdown ::-webkit-scrollbar,
 .ant-dropdown-menu::-webkit-scrollbar,
 .ant-drawer-body::-webkit-scrollbar,
 .ant-modal-body::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 6px !important;
+  height: 6px !important;
 }
 
-.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-track,
+.ant-select-dropdown ::-webkit-scrollbar-track,
 .ant-dropdown-menu::-webkit-scrollbar-track,
 .ant-drawer-body::-webkit-scrollbar-track,
 .ant-modal-body::-webkit-scrollbar-track {
-  background: transparent;
+  background: transparent !important;
 }
 
-.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-thumb,
+.ant-select-dropdown ::-webkit-scrollbar-thumb,
 .ant-dropdown-menu::-webkit-scrollbar-thumb,
 .ant-drawer-body::-webkit-scrollbar-thumb,
 .ant-modal-body::-webkit-scrollbar-thumb {
-  background: #cebeff;
-  border-radius: 3px;
+  background: #cebeff !important;
+  border-radius: 3px !important;
 }
 
-.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-thumb:hover,
+.ant-select-dropdown ::-webkit-scrollbar-thumb:hover,
 .ant-dropdown-menu::-webkit-scrollbar-thumb:hover,
 .ant-drawer-body::-webkit-scrollbar-thumb:hover,
 .ant-modal-body::-webkit-scrollbar-thumb:hover {
-  background: #9B8AE8;
+  background: #9B8AE8 !important;
+}
+
+/* Firefox — overlay dropdowns */
+.ant-select-dropdown,
+.ant-dropdown-menu {
+  scrollbar-width: thin;
+  scrollbar-color: #cebeff transparent;
 }
 
 /* ── Soft page background ───────────────────────────────────────────── */
