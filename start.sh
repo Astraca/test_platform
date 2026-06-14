@@ -55,14 +55,14 @@ command -v node >/dev/null 2>&1 || { echo "[start.sh] 错误: 未找到 Node.js�
 
 # ── 释放已占用端口 ──────────────────────────────────────────────────────────
 
-_existing_backend=$(ss -tlnp "sport = :${BACKEND_PORT}" 2>/dev/null | grep -oP 'pid=\K\d+' | head -1)
+_existing_backend=$(ss -tlnp "sport = :${BACKEND_PORT}" 2>/dev/null | grep -oP 'pid=\K\d+' | head -1 || true)
 if [ -n "${_existing_backend}" ]; then
     echo "[start.sh] 端口 ${BACKEND_PORT} 被 pid ${_existing_backend} 占用，正在释放..."
     kill "$_existing_backend" 2>/dev/null || true
     sleep 1
 fi
 
-_existing_frontend=$(ss -tlnp "sport = :${FRONTEND_PORT}" 2>/dev/null | grep -oP 'pid=\K\d+' | head -1)
+_existing_frontend=$(ss -tlnp "sport = :${FRONTEND_PORT}" 2>/dev/null | grep -oP 'pid=\K\d+' | head -1 || true)
 if [ -n "${_existing_frontend}" ]; then
     echo "[start.sh] 端口 ${FRONTEND_PORT} 被 pid ${_existing_frontend} 占用，正在释放..."
     kill "$_existing_frontend" 2>/dev/null || true
