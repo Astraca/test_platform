@@ -23,7 +23,7 @@ export function EndpointList() {
   const [editOpen, setEditOpen] = useState(false);
   const [editing, setEditing] = useState<Endpoint | null>(null);
   const [schemaEndpoint, setSchemaEndpoint] = useState<Endpoint | null>(null);
-  const [editForm, setEditForm] = useState({ method: "", path: "", summary: "", description: "", request_schema: "{}", response_schema: "{}" });
+  const [editForm, setEditForm] = useState({ method: "", path: "", summary: "", description: "" });
 
   const load = () => {
     const params: Record<string, string> = {};
@@ -68,37 +68,19 @@ export function EndpointList() {
     load();
   };
 
-  const handleTabKey = (field: "request_schema" | "response_schema") => (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key !== "Tab") return;
-    e.preventDefault();
-    const t = e.currentTarget;
-    const s = t.selectionStart, end = t.selectionEnd;
-    const v = editForm[field];
-    setEditForm({ ...editForm, [field]: v.slice(0, s) + "  " + v.slice(end) });
-    setTimeout(() => { t.selectionStart = t.selectionEnd = s + 2; }, 0);
-  };
-
   // ── edit ──
 
   const openEdit = (ep: Endpoint) => {
     setEditing(ep);
-    setEditForm({
-      method: ep.method, path: ep.path, summary: ep.summary || "", description: ep.description || "",
-      request_schema: JSON.stringify(ep.request_schema, null, 2),
-      response_schema: JSON.stringify(ep.response_schema, null, 2),
-    });
+    setEditForm({ method: ep.method, path: ep.path, summary: ep.summary || "", description: ep.description || "" });
     setEditOpen(true);
   };
 
   const handleEditSave = async () => {
     if (!editing) return;
-    let reqSchema = {}, respSchema = {};
-    try { reqSchema = JSON.parse(editForm.request_schema); } catch { message.warning("Request Schema JSON 格式错误"); return; }
-    try { respSchema = JSON.parse(editForm.response_schema); } catch { message.warning("Response Schema JSON 格式错误"); return; }
     await updateEndpoint(editing.id, {
       method: editForm.method, path: editForm.path,
       summary: editForm.summary, description: editForm.description,
-      request_schema: reqSchema, response_schema: respSchema,
     });
     message.success("接口已更新");
     setEditOpen(false); setEditing(null); load();
@@ -210,27 +192,6 @@ export function EndpointList() {
             onChange={(e) => setEditForm({ ...editForm, summary: e.target.value })} />
           <Input.TextArea allowClear placeholder="描述" value={editForm.description}
             onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} rows={3} />
-          <details open style={{ marginTop: 4 }}>
-            <summary style={{ cursor: "pointer", color: "#6D6780", fontSize: 13 }}>Request / Response Schema</summary>
-            <div style={{ display: "flex", gap: 12, marginTop: 8 }}>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 12, color: "#9A94AD", marginBottom: 4 }}>Request Schema</div>
-                <textarea
-                  value={editForm.request_schema}
-                  onChange={(e) => setEditForm({ ...editForm, request_schema: e.target.value })}
-                  onKeyDown={handleTabKey("request_schema")}
-                  rows={12} style={{ width: "100%", fontFamily: "monospace", fontSize: 12, borderRadius: 8, border: "1px solid #ded8fa", padding: 8, resize: "vertical", background: "#fafafa", height: 220 }} />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 12, color: "#9A94AD", marginBottom: 4 }}>Response Schema</div>
-                <textarea
-                  value={editForm.response_schema}
-                  onChange={(e) => setEditForm({ ...editForm, response_schema: e.target.value })}
-                  onKeyDown={handleTabKey("response_schema")}
-                  rows={12} style={{ width: "100%", fontFamily: "monospace", fontSize: 12, borderRadius: 8, border: "1px solid #ded8fa", padding: 8, resize: "vertical", background: "#fafafa", height: 220 }} />
-              </div>
-            </div>
-          </details>
         </Space>
       </Modal>
 

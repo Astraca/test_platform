@@ -16,11 +16,43 @@ interface FieldRow {
 const FIELD_TYPES = ["string", "number", "integer", "boolean", "array", "object"];
 
 /** Convert OpenAPI schema to FieldRow[] */
+/** Extract the first JSON body/response schema from various OpenAPI formats */
+function extractJsonSchema(raw: Record<string, unknown> | null | undefined): Record<string, unknown> | null {
+  if (!raw || typeof raw !== "object") return null;
+
+  // 1) Already a JSON Schema: { type: "object", properties: {...} }
+  if (raw.properties && typeof raw.properties === "object") return raw as Record<string, unknown>;
+
+  // 2) OpenAPI requestBody: { requestBody: { content: { "application/json": { schema: {...} } } } }
+  const rb = raw.requestBody as Record<string, unknown> | undefined;
+  if (rb) {
+    const content = rb.content as Record<string, Record<string, unknown>> | undefined;
+    if (content) {
+      const jsonContent = content["application/json"] || Object.values(content)[0];
+      if (jsonContent?.schema) return jsonContent.schema as Record<string, unknown>;
+    }
+  }
+
+  // 3) OpenAPI response: { "200": { content: { "application/json": { schema: {...} } } } }
+  const statusCodes = Object.keys(raw).filter((k) => k.startsWith("2"));
+  for (const code of statusCodes) {
+    const resp = raw[code] as Record<string, unknown>;
+    const content = resp?.content as Record<string, Record<string, unknown>> | undefined;
+    if (content) {
+      const jsonContent = content["application/json"] || Object.values(content)[0];
+      if (jsonContent?.schema) return jsonContent.schema as Record<string, unknown>;
+    }
+  }
+
+  return null;
+}
+
 function schemaToRows(schema: Record<string, unknown> | null | undefined): FieldRow[] {
-  if (!schema || typeof schema !== "object") return [];
-  const props = (schema as Record<string, unknown>).properties as Record<string, Record<string, unknown>> | undefined;
+  const inner = extractJsonSchema(schema);
+  if (!inner) return [];
+  const props = inner.properties as Record<string, Record<string, unknown>> | undefined;
   if (!props) return [];
-  const required: string[] = (schema as Record<string, unknown>).required as string[] || [];
+  const required: string[] = (inner.required as string[]) || [];
   let idx = 0;
   return Object.entries(props).map(([name, def]) => ({
     key: String(idx++),
