@@ -130,7 +130,7 @@ export function EndpointList() {
 
         <div style={{ borderTop: "1px solid #ebe7ff", paddingTop: 16, display: "flex", gap: 16 }}>
           {/* Left — paste */}
-          <div style={{ flex: 6 }}>
+          <div style={{ flex: 6, minWidth: 0 }}>
             <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>粘贴内容</div>
             <textarea className="import-textarea"
               value={specContent} onChange={(e) => setSpecContent(e.target.value)}

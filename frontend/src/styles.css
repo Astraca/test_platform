@@ -239,7 +239,10 @@ body {
 }
 
 .import-textarea {
+  display: block;
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   border-radius: 14px;
   border: 2px dashed #cebeff;
   padding: 12px;
