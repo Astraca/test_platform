@@ -110,13 +110,16 @@ def dynamic_template(project_id: int, format: str, db: DbSession):
         },
     }
 
+    from urllib.parse import quote
+
+    safe_name = project.name.encode("ascii", "ignore").decode("ascii") or "api"
     if format == "json":
         content = json.dumps(doc, indent=2, ensure_ascii=False)
         return Response(
             content=content,
             media_type="application/json",
             headers={
-                "Content-Disposition": f"attachment; filename=openapi_{project.name}.json"
+                "Content-Disposition": f"attachment; filename=openapi_{safe_name}.json"
             },
         )
     else:
@@ -125,7 +128,7 @@ def dynamic_template(project_id: int, format: str, db: DbSession):
             content=content,
             media_type="text/yaml",
             headers={
-                "Content-Disposition": f"attachment; filename=openapi_{project.name}.yaml"
+                "Content-Disposition": f"attachment; filename=openapi_{safe_name}.yaml"
             },
         )
 

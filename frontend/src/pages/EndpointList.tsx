@@ -11,12 +11,7 @@ import { formatDateTime } from "../utils/labels";
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
-const TEMPLATES = [
-  { name: "openapi_template_basic.json", label: "基础模板 (JSON)", format: "json" },
-  { name: "openapi_template_basic.yaml", label: "基础模板 (YAML)", format: "yaml" },
-  { name: "openapi_template_research_analysis.json", label: "科研分析示例 (JSON)", format: "json" },
-  { name: "openapi_template_research_analysis.yaml", label: "科研分析示例 (YAML)", format: "yaml" },
-];
+const TEMPLATE_URL = (pid: number, fmt: string) => `${API_BASE}/api/projects/${pid}/api-specs/template/${fmt}`;
 
 export function EndpointList() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -118,29 +113,18 @@ export function EndpointList() {
         onCancel={() => setImportOpen(false)} footer={null} destroyOnClose width={700}>
         <div style={{ marginBottom: 16 }}>
           <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>
-            动态模板（自动填入当前项目名称和默认环境地址）：
+            下载模板（自动填入当前项目名称和默认环境地址）：
           </div>
           <Space wrap>
-            <a href={`${API_BASE}/api/projects/${pid}/api-specs/template/json`} download>
-              <Button size="small" type="primary" icon={<DownloadOutlined />}>JSON 模板</Button>
+            <a href={TEMPLATE_URL(pid, "json")} download>
+              <Button size="small" type="primary" icon={<DownloadOutlined />}>下载 JSON 模板</Button>
             </a>
-            <a href={`${API_BASE}/api/projects/${pid}/api-specs/template/yaml`} download>
-              <Button size="small" type="primary" icon={<DownloadOutlined />}>YAML 模板</Button>
+            <a href={TEMPLATE_URL(pid, "yaml")} download>
+              <Button size="small" type="primary" icon={<DownloadOutlined />}>下载 YAML 模板</Button>
             </a>
-          </Space>
-        </div>
-
-        <div style={{ marginBottom: 16, borderTop: "1px solid #ebe7ff", paddingTop: 16 }}>
-          <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>静态示例模板：</div>
-          <Space wrap>
-            {TEMPLATES.map((t) => (
-              <a key={t.name} href={`${API_BASE}/api/api-specs/templates/${t.name}`} download>
-                <Button size="small" icon={<DownloadOutlined />}>{t.label}</Button>
-              </a>
-            ))}
           </Space>
           <p style={{ fontSize: 12, color: "#9A94AD", marginTop: 8 }}>
-            模板仅为示例，可替换为任意被测系统接口。
+            模板会自动填入当前项目名称和默认环境的 Base URL，下载后可直接使用或按需修改。
           </p>
         </div>
         <div style={{ borderTop: "1px solid #ebe7ff", paddingTop: 16 }}>
