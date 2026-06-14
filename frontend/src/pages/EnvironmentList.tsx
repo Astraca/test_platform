@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Table, Button, Input, Select, Space, Popconfirm, Modal, message, Tooltip } from "antd";
+import { Table, Button, Input, Select, Space, Popconfirm, Modal, Tag, message, Tooltip } from "antd";
 import { PlusOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import { listEnvironments, createEnvironment, updateEnvironment, deleteEnvironment } from "../api/environments";
 import type { Environment } from "../types/models";
-import { StatusBadge, Loading, ErrorBlock, Empty } from "../components";
+import { Loading, ErrorBlock, Empty } from "../components";
 import { authTypeLabel } from "../utils/labels";
 
 type AuthType = "none" | "bearer_token" | "api_key_header" | "cookie" | "basic_auth";
@@ -231,7 +231,9 @@ export function EnvironmentList() {
               { title: "Base URL", dataIndex: "base_url", width: 200, render: (v: string) => <code style={{ fontSize: 12 }}>{v}</code> },
               { title: "认证", dataIndex: "auth_type", width: 110, render: (v: string) => authTypeLabel(v) },
               { title: "凭据", width: 180, render: (_, r) => <MaskedAuthCell env={r} /> },
-              { title: "默认", width: 60, render: (_, r) => r.is_default ? <StatusBadge status="passed" /> : <span className="muted">否</span> },
+              { title: "默认", width: 60, render: (_, r) =>
+                r.is_default ? <Tag color="purple">默认</Tag> : <span className="muted">—</span>
+              },
               { title: "操作", width: 120, render: (_, r) => (
                 <Space size="small">
                   <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} />
