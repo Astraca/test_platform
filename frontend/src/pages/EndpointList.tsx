@@ -1,17 +1,29 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Table, Select, Button, Space, Modal, Input, Popconfirm, Upload, message } from "antd";
-import { ImportOutlined, EditOutlined, DeleteOutlined, CheckCircleFilled, CloseCircleFilled, MinusCircleFilled, ApartmentOutlined, DownloadOutlined, UploadOutlined } from "@ant-design/icons";
+import { Table, Select, Button, Space, Modal, Input, Popconfirm, Upload, Tag, message } from "antd";
+import { ImportOutlined, EditOutlined, DeleteOutlined, CheckCircleFilled, CloseCircleFilled, MinusCircleFilled, ApartmentOutlined, DownloadOutlined, UploadOutlined, FormatPainterOutlined, ClearOutlined, EyeOutlined } from "@ant-design/icons";
 import { listEndpoints, importApiSpec, updateEndpoint, deleteEndpoint } from "../api/endpoints";
 import { EndpointSchemaEditModal } from "../components/EndpointSchemaEditModal";
+import { OpenApiCodeEditor } from "../components/OpenApiCodeEditor";
+import { detectType, validateText, formatText } from "../utils/openapiContent";
+import type { OpenApiLang } from "../utils/openapiContent";
 import type { Endpoint } from "../types/models";
 import { Loading, ErrorBlock, Empty } from "../components";
 import { formatDateTime } from "../utils/labels";
+import { api } from "../api/client";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-
 const TEMPLATE_URL = (pid: number, fmt: string) => `${API_BASE}/api/projects/${pid}/api-specs/template/${fmt}`;
+
+interface PreviewItem {
+  method: string;
+  path: string;
+  tags: string[];
+  summary: string | null;
+  description: string | null;
+  operation_id: string | null;
+}
 
 export function EndpointList() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -21,6 +33,11 @@ export function EndpointList() {
   const [filter, setFilter] = useState({ method: "", tag: "", search: "" });
   const [importOpen, setImportOpen] = useState(false);
   const [specContent, setSpecContent] = useState("");
+  const [specLang, setSpecLang] = useState<OpenApiLang>("yaml");
+  const [fileName, setFileName] = useState("");
+  const [preview, setPreview] = useState<PreviewItem[] | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   // edit modal
   const [editOpen, setEditOpen] = useState(false);
@@ -37,37 +54,85 @@ export function EndpointList() {
   };
   useEffect(load, [pid, filter]);
 
+  // ── import helpers ──
+
+  const loadFileContent = (file: File) => {
+    const lang = detectType(file.name);
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      setSpecContent(e.target?.result as string || "");
+      setSpecLang(lang);
+      setFileName(file.name);
+      setPreview(null);
+      message.success(`已加载 ${file.name}`);
+    };
+    reader.readAsText(file);
+  };
+
+  const handleFormat = () => {
+    if (!specContent.trim()) { message.warning("内容为空"); return; }
+    try {
+      const formatted = formatText(specContent, specLang);
+      setSpecContent(formatted);
+      message.success("格式化成功");
+    } catch (e) {
+      message.error(`格式化失败：${(e as Error).message}`);
+    }
+  };
+
+  const handlePreview = async () => {
+    if (!specContent.trim()) { message.warning("内容为空"); return; }
+    const check = validateText(specContent, specLang);
+    if (!check.valid) { message.error(`语法错误：${check.error}`); return; }
+
+    setPreviewLoading(true);
+    try {
+      const resp = await api.post<{ endpoints: PreviewItem[]; endpoint_count: number; title: string }>(
+        `/api/projects/${pid}/api-specs/preview`,
+        { name: fileName || "preview", spec_type: specLang === "json" ? "openapi_json" : "openapi_yaml", raw_content: specContent },
+      );
+      setPreview(resp.endpoints);
+      message.success(`解析成功，共 ${resp.endpoint_count} 个接口`);
+    } catch (e) {
+      message.error(`预览失败：${(e as Error).message}`);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
   const handleImport = async () => {
-    if (!specContent.trim()) { message.warning("请粘贴 OpenAPI 内容"); return; }
-    const isJson = specContent.trim().startsWith("{");
-    await importApiSpec(pid, { name: "导入的接口文档", spec_type: isJson ? "openapi_json" : "openapi_yaml", raw_content: specContent });
-    setSpecContent(""); setImportOpen(false);
-    message.success("导入成功"); load();
+    if (!specContent.trim()) { message.warning("请先加载 OpenAPI 内容"); return; }
+    setImporting(true);
+    try {
+      const isJson = specLang === "json";
+      await importApiSpec(pid, {
+        name: fileName || "导入的接口文档",
+        spec_type: isJson ? "openapi_json" : "openapi_yaml",
+        raw_content: specContent,
+      });
+      setSpecContent(""); setFileName(""); setPreview(null); setImportOpen(false);
+      message.success("导入成功"); load();
+    } catch (e) {
+      message.error(`导入失败：${(e as Error).message}`);
+    } finally {
+      setImporting(false);
+    }
   };
 
   // ── toggle enable ──
 
   const handleToggleEnable = async (ep: Endpoint, checked: boolean) => {
     await updateEndpoint(ep.id, { enabled: checked });
-    if (checked) {
-      message.success(`${ep.method} ${ep.path} 已启用`, 2);
-    } else {
-      message.error(`${ep.method} ${ep.path} 已禁用`, 2);
-    }
+    if (checked) message.success(`${ep.method} ${ep.path} 已启用`, 2);
+    else message.error(`${ep.method} ${ep.path} 已禁用`, 2);
     load();
   };
 
   const handleEnableAll = async (enable: boolean) => {
     if (!data) return;
     const targets = data.filter((ep) => ep.enabled !== enable);
-    for (const ep of targets) {
-      await updateEndpoint(ep.id, { enabled: enable });
-    }
-    if (enable) {
-      message.success(`已启用 ${targets.length} 个接口`, 3);
-    } else {
-      message.error(`已禁用 ${targets.length} 个接口`, 3);
-    }
+    for (const ep of targets) await updateEndpoint(ep.id, { enabled: enable });
+    message[enable ? "success" : "error"](`已${enable ? "启用" : "禁用"} ${targets.length} 个接口`, 3);
     load();
   };
 
@@ -85,15 +150,11 @@ export function EndpointList() {
       method: editForm.method, path: editForm.path,
       summary: editForm.summary, description: editForm.description,
     });
-    message.success("接口已更新");
-    setEditOpen(false); setEditing(null); load();
+    message.success("接口已更新"); setEditOpen(false); setEditing(null); load();
   };
 
-  // ── delete ──
-
   const handleDelete = async (id: number) => {
-    await deleteEndpoint(id);
-    message.success("接口已删除"); load();
+    await deleteEndpoint(id); message.success("接口已删除"); load();
   };
 
   if (error) return <ErrorBlock message={error} onRetry={load} />;
@@ -109,85 +170,93 @@ export function EndpointList() {
         <Button type="primary" icon={<ImportOutlined />} onClick={() => setImportOpen(true)}>导入 OpenAPI</Button>
       </div>
 
+      {/* Import Modal */}
       <Modal title="导入 OpenAPI 接口文档" open={importOpen}
-        onCancel={() => setImportOpen(false)} footer={null} destroyOnClose width={820}>
-        <div style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>
-            下载模板（自动填入当前项目名称和默认环境地址）：
-          </div>
+        onCancel={() => { setImportOpen(false); setPreview(null); }}
+        footer={null} destroyOnClose width={960}>
+        {/* templates */}
+        <div style={{ marginBottom: 12 }}>
           <Space wrap>
+            <span style={{ fontSize: 13, color: "#6D6780" }}>下载模板：</span>
             <a href={TEMPLATE_URL(pid, "json")} download>
-              <Button size="small" type="primary" icon={<DownloadOutlined />}>下载 JSON 模板</Button>
+              <Button size="small" type="primary" icon={<DownloadOutlined />}>JSON</Button>
             </a>
             <a href={TEMPLATE_URL(pid, "yaml")} download>
-              <Button size="small" type="primary" icon={<DownloadOutlined />}>下载 YAML 模板</Button>
+              <Button size="small" type="primary" icon={<DownloadOutlined />}>YAML</Button>
             </a>
           </Space>
-          <p style={{ fontSize: 12, color: "#9A94AD", marginTop: 8 }}>
-            模板会自动填入当前项目名称和默认环境的 Base URL。
-          </p>
         </div>
 
-        <div style={{ borderTop: "1px solid #ebe7ff", paddingTop: 16, display: "flex", gap: 16 }}>
-          {/* Left — paste */}
-          <div style={{ flex: 6, minWidth: 0 }}>
-            <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>粘贴内容</div>
-            <textarea className="import-textarea"
-              value={specContent} onChange={(e) => setSpecContent(e.target.value)}
-              placeholder={`粘贴 OpenAPI JSON / YAML 内容…\n\n或先点击右侧上传文件`} />
-          </div>
-
-          {/* Right — upload */}
-          <div style={{ flex: 4 }}>
-            <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>上传文件</div>
-            <Upload.Dragger
-              accept=".json,.yaml,.yml"
-              showUploadList={false}
+        {/* upload + format selector */}
+        <div className="soft-toolbar" style={{ marginBottom: 12 }}>
+          <Space wrap>
+            <Upload accept=".json,.yaml,.yml" showUploadList={false}
               beforeUpload={(file) => {
-                const loadFile = () => {
-                  const reader = new FileReader();
-                  reader.onload = (e) => {
-                    setSpecContent(e.target?.result as string || "");
-                    message.success(`已加载 ${file.name}`);
-                  };
-                  reader.readAsText(file);
-                };
                 if (specContent.trim()) {
                   Modal.confirm({
                     title: "覆盖确认",
-                    content: `当前编辑区已有内容，上传 ${file.name} 将覆盖现有内容，是否继续？`,
-                    okText: "覆盖",
-                    cancelText: "取消",
-                    onOk: loadFile,
+                    content: `已有内容将被 ${file.name} 覆盖，是否继续？`,
+                    okText: "覆盖", cancelText: "取消",
+                    onOk: () => loadFileContent(file),
                   });
                 } else {
-                  loadFile();
+                  loadFileContent(file);
                 }
                 return false;
-              }}
-            >
-              <p className="ant-upload-drag-icon" style={{ marginBottom: 8 }}>
-                <UploadOutlined style={{ fontSize: 32, color: "#9B8AE8", opacity: 0.6 }} />
-              </p>
-              <p style={{ fontSize: 13, color: "#6D6780" }}>点击或拖曳文件到此区域</p>
-              <p style={{ fontSize: 12, color: "#9A94AD" }}>.json / .yaml / .yml</p>
-            </Upload.Dragger>
-          </div>
+              }}>
+              <Button icon={<UploadOutlined />}>上传文件</Button>
+            </Upload>
+            <Select value={specLang} onChange={(v) => setSpecLang(v)} style={{ width: 90 }}
+              options={[{ value: "json", label: "JSON" }, { value: "yaml", label: "YAML" }]} />
+            {fileName && <span style={{ fontSize: 12, color: "#6D6780" }}>{fileName}</span>}
+            <Button icon={<FormatPainterOutlined />} onClick={handleFormat}>格式化</Button>
+            <Button icon={<ClearOutlined />} onClick={() => { setSpecContent(""); setFileName(""); setPreview(null); }}>清空</Button>
+            <Button type="primary" icon={<EyeOutlined />} onClick={handlePreview} loading={previewLoading}>解析预览</Button>
+          </Space>
         </div>
 
-        <div style={{ marginTop: 12, display: "flex", gap: 8, alignItems: "center" }}>
-          <Button type="primary" onClick={handleImport}>导入</Button>
-          {specContent && <Button onClick={() => setSpecContent("")}>清空</Button>}
-          {specContent && <span style={{ fontSize: 12, color: "#6D6780", marginLeft: 8 }}>{specContent.length.toLocaleString()} 字符</span>}
+        {/* Monaco editor */}
+        <div style={{ marginBottom: 12 }}>
+          <OpenApiCodeEditor value={specContent} language={specLang} onChange={setSpecContent} height={320} />
+        </div>
+
+        {/* Preview table */}
+        {preview && (
+          <div className="soft-card" style={{ padding: 0, marginBottom: 12 }}>
+            <Table<PreviewItem> dataSource={preview} rowKey="path" size="small"
+              pagination={false}
+              columns={[
+                { title: "方法", dataIndex: "method", width: 70, render: (v: string) => <Tag>{v}</Tag> },
+                { title: "路径", dataIndex: "path", render: (v: string) => <code>{v}</code> },
+                { title: "标签", dataIndex: "tags", width: 120, render: (v: string[]) => (v || []).join(", ") },
+                { title: "摘要", dataIndex: "summary", width: 180, render: (v: string | null) => v || "-" },
+                { title: "描述", dataIndex: "description", width: 200, render: (v: string | null) => v || "-" },
+              ]}
+            />
+          </div>
+        )}
+        {!preview && specContent && (
+          <p className="muted" style={{ textAlign: "center", padding: 12 }}>点击"解析预览"查看接口列表</p>
+        )}
+        {!specContent && (
+          <p className="muted" style={{ textAlign: "center", padding: 12 }}>上传文件或粘贴 OpenAPI 内容</p>
+        )}
+
+        {/* Import button */}
+        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+          <Button type="primary" onClick={handleImport} loading={importing}
+            disabled={!preview && !specContent}>
+            确认导入
+          </Button>
         </div>
       </Modal>
 
+      {/* Table toolbar */}
       <Space style={{ marginBottom: 16 }}>
         <Select placeholder="全部方法" allowClear style={{ width: 130 }} value={filter.method || undefined}
           onChange={(v) => setFilter({ ...filter, method: v || "" })} options={METHODS.map((m) => ({ value: m, label: m }))} />
         <Input allowClear placeholder="搜索路径…" value={filter.search}
-          onChange={(e) => setFilter({ ...filter, search: e.target.value })}
-          style={{ width: 240 }} />
+          onChange={(e) => setFilter({ ...filter, search: e.target.value })} style={{ width: 240 }} />
       </Space>
 
       {data.length === 0 ? <Empty message="暂无接口，请导入 OpenAPI 文档" /> : (
@@ -199,35 +268,22 @@ export function EndpointList() {
                 title: (() => {
                   const allOn = data.every((ep) => ep.enabled);
                   const allOff = data.every((ep) => !ep.enabled);
-                  if (allOn) {
-                    return <CheckCircleFilled style={{ color: "#5BB98C", fontSize: 19, cursor: "pointer" }}
-                      onClick={() => handleEnableAll(false)} title="全部禁用" />;
-                  }
-                  if (allOff) {
-                    return <CloseCircleFilled style={{ color: "#E76F7A", fontSize: 19, cursor: "pointer" }}
-                      onClick={() => handleEnableAll(true)} title="全部启用" />;
-                  }
-                  return <MinusCircleFilled style={{ color: "#9A94AD", fontSize: 19, cursor: "pointer" }}
-                    onClick={() => handleEnableAll(true)} title="全部启用" />;
+                  if (allOn) return <CheckCircleFilled style={{ color: "#5BB98C", fontSize: 19, cursor: "pointer" }} onClick={() => handleEnableAll(false)} title="全部禁用" />;
+                  if (allOff) return <CloseCircleFilled style={{ color: "#E76F7A", fontSize: 19, cursor: "pointer" }} onClick={() => handleEnableAll(true)} title="全部启用" />;
+                  return <MinusCircleFilled style={{ color: "#9A94AD", fontSize: 19, cursor: "pointer" }} onClick={() => handleEnableAll(true)} title="全部启用" />;
                 })(),
                 width: 60,
                 render: (_, r) => (
                   <span onClick={() => handleToggleEnable(r, !r.enabled)} style={{ cursor: "pointer", fontSize: 18 }}>
-                    {r.enabled
-                      ? <CheckCircleFilled style={{ color: "#5BB98C" }} />
-                      : <CloseCircleFilled style={{ color: "#E76F7A" }} />
-                    }
+                    {r.enabled ? <CheckCircleFilled style={{ color: "#5BB98C" }} /> : <CloseCircleFilled style={{ color: "#E76F7A" }} />}
                   </span>
                 ),
               },
-              { title: "方法", dataIndex: "method", width: 70, sorter: (a: Endpoint, b: Endpoint) => a.method.localeCompare(b.method),
-                render: (v: string) => <code style={{ color: "#6F5ED6", fontWeight: 600 }}>{v}</code> },
-              { title: "路径", dataIndex: "path", sorter: (a: Endpoint, b: Endpoint) => a.path.localeCompare(b.path),
-                render: (v: string) => <code>{v}</code> },
+              { title: "方法", dataIndex: "method", width: 70, sorter: (a: Endpoint, b: Endpoint) => a.method.localeCompare(b.method), render: (v: string) => <code style={{ color: "#6F5ED6", fontWeight: 600 }}>{v}</code> },
+              { title: "路径", dataIndex: "path", sorter: (a: Endpoint, b: Endpoint) => a.path.localeCompare(b.path), render: (v: string) => <code>{v}</code> },
               { title: "摘要", dataIndex: "summary", width: 200, render: (v: string | null) => v || "-" },
               { title: "标签", dataIndex: "tags", width: 140, render: (v: string[]) => (v || []).join(", ") || "-" },
-              { title: "创建时间", dataIndex: "created_at", width: 150, sorter: (a: Endpoint, b: Endpoint) => a.created_at.localeCompare(b.created_at),
-                render: (v: string) => <code style={{ fontSize: 12 }}>{formatDateTime(v)}</code> },
+              { title: "创建时间", dataIndex: "created_at", width: 150, sorter: (a: Endpoint, b: Endpoint) => a.created_at.localeCompare(b.created_at), render: (v: string) => <code style={{ fontSize: 12 }}>{formatDateTime(v)}</code> },
               {
                 title: "操作", width: 170,
                 render: (_, r) => (
@@ -245,7 +301,7 @@ export function EndpointList() {
         </div>
       )}
 
-      {/* edit modal */}
+      {/* Edit Modal */}
       <Modal title="编辑接口" open={editOpen} onOk={handleEditSave}
         onCancel={() => setEditOpen(false)} okText="保存" cancelText="取消" destroyOnClose width={640}>
         <Space direction="vertical" size="middle" style={{ width: "100%" }}>
@@ -263,12 +319,8 @@ export function EndpointList() {
       </Modal>
 
       {schemaEndpoint && (
-        <EndpointSchemaEditModal
-          endpoint={schemaEndpoint}
-          open={!!schemaEndpoint}
-          onClose={() => setSchemaEndpoint(null)}
-          onSaved={load}
-        />
+        <EndpointSchemaEditModal endpoint={schemaEndpoint} open={!!schemaEndpoint}
+          onClose={() => setSchemaEndpoint(null)} onSaved={load} />
       )}
     </div>
   );

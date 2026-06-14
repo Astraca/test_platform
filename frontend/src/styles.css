@@ -313,6 +313,15 @@ body {
   background: #f5f2ff;
 }
 
+/* ── Monaco editor wrap ─────────────────────────────────────────────── */
+.monaco-wrap {
+  border-radius: 18px;
+  border: 1px solid rgba(222, 216, 250, 0.72);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: var(--shadow-soft);
+}
+
 .ant-btn-primary:hover {
   background: linear-gradient(135deg, #a79aee 0%, #9b8ae8 100%) !important;
   box-shadow: 0 10px 22px rgba(155, 138, 232, 0.42) !important;

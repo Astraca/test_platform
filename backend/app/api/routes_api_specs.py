@@ -110,7 +110,6 @@ def dynamic_template(project_id: int, format: str, db: DbSession):
         },
     }
 
-    from urllib.parse import quote
 
     safe_name = project.name.encode("ascii", "ignore").decode("ascii") or "api"
     if format == "json":
