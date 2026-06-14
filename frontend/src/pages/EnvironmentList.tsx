@@ -228,9 +228,8 @@ export function EnvironmentList() {
               { title: "认证", dataIndex: "auth_type", width: 110, render: (v: string) => authTypeLabel(v) },
               { title: "凭据", width: 180, render: (_, r) => <MaskedAuthCell env={r} /> },
               { title: "默认", width: 80, render: (_, r) => (
-                <Popconfirm title={`将 ${r.name} 设为默认环境？`} onConfirm={() => handleSetDefault(r)} disabled={r.is_default}>
-                  <Switch size="small" checked={r.is_default} disabled={r.is_default} onChange={() => handleSetDefault(r)} />
-                </Popconfirm>
+                <Switch size="small" checked={r.is_default} disabled={r.is_default}
+                  onChange={() => handleSetDefault(r)} />
               )},
               { title: "操作", width: 120, render: (_, r) => (
                 <Space size="small">
