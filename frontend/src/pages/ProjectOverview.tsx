@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Row, Col, Button, Input, Select, Space, message } from "antd";
-import { EditOutlined, SaveOutlined, CloseOutlined } from "@ant-design/icons";
+import { Row, Col, Button, Input, Select, Space, Modal, message } from "antd";
+import { EditOutlined } from "@ant-design/icons";
 import { getProject, getProjectOverview, updateProject } from "../api/projects";
 import type { Project, ProjectQualityOverview } from "../types/models";
 import { StatusBadge, Loading, ErrorBlock } from "../components";
@@ -15,7 +15,7 @@ export function ProjectOverview() {
   const [project, setProject] = useState<Project | null>(null);
   const [overview, setOverview] = useState<ProjectQualityOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({ name: "", description: "", project_type: "" });
 
   const load = () => {
@@ -27,27 +27,18 @@ export function ProjectOverview() {
 
   const startEdit = () => {
     if (!project) return;
-    setEditForm({
-      name: project.name,
-      description: project.description || "",
-      project_type: project.project_type,
-    });
-    setEditing(true);
+    setEditForm({ name: project.name, description: project.description || "", project_type: project.project_type });
+    setEditOpen(true);
   };
 
   const handleSave = async () => {
-    if (!editForm.name.trim()) {
-      message.warning("项目名称不能为空");
-      return;
-    }
+    if (!editForm.name.trim()) { message.warning("项目名称不能为空"); return; }
     await updateProject(pid, {
       name: editForm.name.trim(),
       description: editForm.description.trim() || null,
       project_type: editForm.project_type,
     });
-    message.success("项目已更新");
-    setEditing(false);
-    load();
+    message.success("项目已更新"); setEditOpen(false); load();
   };
 
   if (error) return <ErrorBlock message={error} onRetry={load} />;
@@ -66,37 +57,26 @@ export function ProjectOverview() {
 
   return (
     <div>
-      <div style={{ marginBottom: 24 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-          <div>
-            {editing ? (
-              <Space direction="vertical" style={{ width: 400 }}>
-                <Input size="large" value={editForm.name}
-                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
-                  placeholder="项目名称" style={{ fontWeight: 700, fontSize: 20 }} />
-                <Input.TextArea value={editForm.description}
-                  onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                  placeholder="项目描述（可选）" rows={2} />
-                <Select value={editForm.project_type} onChange={(v) => setEditForm({ ...editForm, project_type: v })}
-                  style={{ width: 220 }} options={PROJECT_TYPES.map((t) => ({ value: t, label: t }))} />
-                <Space>
-                  <Button type="primary" icon={<SaveOutlined />} onClick={handleSave}>保存</Button>
-                  <Button icon={<CloseOutlined />} onClick={() => setEditing(false)}>取消</Button>
-                </Space>
-              </Space>
-            ) : (
-              <>
-                <h1 className="page-title">{project.name}</h1>
-                <p className="page-subtitle">{project.description || "暂无项目描述。点击右侧编辑按钮修改。"}</p>
-              </>
-            )}
-          </div>
-          {!editing && (
-            <Button icon={<EditOutlined />} onClick={startEdit}
-              style={{ borderRadius: 12 }}>编辑项目</Button>
-          )}
+      <div style={{ marginBottom: 24, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div>
+          <h1 className="page-title">{project.name}</h1>
+          <p className="page-subtitle">{project.description || "暂无项目描述。"}</p>
         </div>
+        <Button icon={<EditOutlined />} onClick={startEdit} style={{ borderRadius: 12 }}>编辑项目</Button>
       </div>
+
+      <Modal title="编辑项目" open={editOpen} onOk={handleSave}
+        onCancel={() => setEditOpen(false)} okText="保存" cancelText="取消"
+        destroyOnClose>
+        <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+          <Input placeholder="项目名称" value={editForm.name}
+            onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
+          <Input.TextArea placeholder="项目描述（可选）" value={editForm.description}
+            onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} rows={3} />
+          <Select value={editForm.project_type} onChange={(v) => setEditForm({ ...editForm, project_type: v })}
+            style={{ width: "100%" }} options={PROJECT_TYPES.map((t) => ({ value: t, label: t }))} />
+        </Space>
+      </Modal>
 
       <Row gutter={[16, 16]}>
         {metrics.map((m) => (
