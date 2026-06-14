@@ -42,6 +42,25 @@ body {
   min-height: 100vh;
 }
 
+/* ── Global scrollbar ───────────────────────────────────────────────── */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cebeff;
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #9B8AE8;
+}
+
 /* ── Soft page background ───────────────────────────────────────────── */
 .soft-page {
   min-height: 100vh;
@@ -267,6 +286,26 @@ body {
   height: 260px;
   outline: none;
   transition: border-color 0.2s ease, background 0.2s ease;
+  scrollbar-width: thin;
+  scrollbar-color: #cebeff #faf8ff;
+}
+
+.import-textarea::-webkit-scrollbar {
+  width: 6px;
+}
+
+.import-textarea::-webkit-scrollbar-track {
+  background: #faf8ff;
+  border-radius: 3px;
+}
+
+.import-textarea::-webkit-scrollbar-thumb {
+  background: #cebeff;
+  border-radius: 3px;
+}
+
+.import-textarea::-webkit-scrollbar-thumb:hover {
+  background: #9B8AE8;
 }
 
 .import-textarea:focus {
