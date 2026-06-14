@@ -211,12 +211,14 @@ body {
 .ant-modal-header {
   border-radius: 20px 20px 0 0 !important;
   border-bottom: 1px solid var(--color-border-soft) !important;
+  padding-bottom: 5px!important;
 }
 
 .ant-modal-footer {
-  border-top: 1px solid var(--color-border-soft) !important;
+  border-top: 2px dotted var(--color-border-soft) !important;
+  padding: 10px 0px!important;
+  margin: 0 auto;
 }
-
 /* ── Utility ────────────────────────────────────────────────────────── */
 .muted {
   color: var(--color-text-tertiary);
