@@ -51,7 +51,8 @@ export function TestPackList() {
 
       <Card title="磁盘可用" style={{ marginBottom: 16, borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}>
         {available.length === 0 ? <Empty message="未发现测试包" /> : (
-          <Table<TestPackInfo> dataSource={available} rowKey="name" pagination={false}
+          <Table<TestPackInfo> dataSource={available} rowKey="name"
+            pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10] }}
             columns={[
               { title: "名称", dataIndex: "name" },
               { title: "版本", dataIndex: "version", width: 100 },
@@ -69,7 +70,8 @@ export function TestPackList() {
 
       <Card title="已导入" style={{ borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}>
         {imported.length === 0 ? <Empty message="暂无" /> : (
-          <Table<TestPack> dataSource={imported} rowKey="id" pagination={false}
+          <Table<TestPack> dataSource={imported} rowKey="id"
+            pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10] }}
             columns={[
               { title: "名称", dataIndex: "name" },
               { title: "版本", dataIndex: "version", width: 100 },

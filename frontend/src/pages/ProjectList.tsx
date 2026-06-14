@@ -92,7 +92,8 @@ export function ProjectList() {
         </div>
       ) : (
         <div className="soft-card" style={{ padding: 0 }}>
-          <Table<Project> dataSource={data} rowKey="id" pagination={false}
+          <Table<Project> dataSource={data} rowKey="id"
+            pagination={{ defaultPageSize: 10, pageSizeOptions: [5, 10, 15], showSizeChanger: true, showTotal: (t) => `共 ${t} 个项目` }}
           columns={[
             { title: "ID", dataIndex: "id", width: 64 },
             { title: "名称", dataIndex: "name", render: (v, r) =>

@@ -71,7 +71,7 @@ export function EndpointList() {
 
       {data.length === 0 ? <Empty message="暂无接口，请导入 OpenAPI 文档" /> : (
         <div className="soft-card" style={{ padding: 0 }}>
-          <Table<Endpoint> dataSource={data} rowKey="id" pagination={{ pageSize: 20 }}
+          <Table<Endpoint> dataSource={data} rowKey="id" pagination={{ defaultPageSize: 10, pageSizeOptions: [5, 10, 15], showSizeChanger: true }}
             columns={[
               { title: "方法", dataIndex: "method", width: 80, render: (v: string) => <code style={{ color: "#6F5ED6", fontWeight: 600 }}>{v}</code> },
               { title: "路径", dataIndex: "path", render: (v: string) => <code>{v}</code> },
