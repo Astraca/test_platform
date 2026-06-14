@@ -227,6 +227,12 @@ body {
   border-radius: 14px !important;
   background: #faf8ff !important;
   transition: all 0.2s ease;
+  box-sizing: border-box !important;
+  height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
 }
 
 .ant-upload-drag:hover {

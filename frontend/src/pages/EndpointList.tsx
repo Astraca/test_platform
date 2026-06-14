@@ -143,7 +143,6 @@ export function EndpointList() {
             <Upload.Dragger
               accept=".json,.yaml,.yml"
               showUploadList={false}
-              style={{ height: 260 }}
               beforeUpload={(file) => {
                 if (specContent.trim()) {
                   Modal.confirm({
