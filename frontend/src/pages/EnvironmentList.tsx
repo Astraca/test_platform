@@ -16,7 +16,7 @@ export function EnvironmentList() {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     name: "", base_url: "", auth_type: "none" as AuthType,
-    token: "", header_name: "X-API-Key", api_key: "",
+    token: "", api_key: "",
     username: "", password: "", cookie: "",
   });
 
@@ -28,7 +28,7 @@ export function EnvironmentList() {
   const buildAuthConfig = (): Record<string, string> => {
     switch (form.auth_type) {
       case "bearer_token": return { token: form.token };
-      case "api_key_header": return { header_name: form.header_name, api_key: form.api_key };
+      case "api_key_header": return { header_name: "X-API-Key", api_key: form.api_key };
       case "basic_auth": return { username: form.username, password: form.password };
       case "cookie": return { cookie: form.cookie };
       default: return {};
@@ -49,7 +49,7 @@ export function EnvironmentList() {
     });
     setForm({
       name: "", base_url: "", auth_type: "none",
-      token: "", header_name: "X-API-Key", api_key: "",
+      token: "", api_key: "",
       username: "", password: "", cookie: "",
     });
     message.success("环境已创建");
@@ -95,14 +95,9 @@ export function EnvironmentList() {
               onPressEnter={handleCreate} style={{ width: 220 }} />
           )}
           {form.auth_type === "api_key_header" && (
-            <>
-              <Input placeholder="请求头名称" value={form.header_name}
-                onChange={(e) => setForm({ ...form, header_name: e.target.value })}
-                style={{ width: 140 }} />
-              <Input placeholder="API Key 值" value={form.api_key}
-                onChange={(e) => setForm({ ...form, api_key: e.target.value })}
-                onPressEnter={handleCreate} style={{ width: 200 }} />
-            </>
+            <Input placeholder="API Key 值（请求头 X-API-Key）" value={form.api_key}
+              onChange={(e) => setForm({ ...form, api_key: e.target.value })}
+              onPressEnter={handleCreate} style={{ width: 240 }} />
           )}
           {form.auth_type === "basic_auth" && (
             <>
