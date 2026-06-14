@@ -130,16 +130,15 @@ export function EndpointList() {
 
         <div style={{ borderTop: "1px solid #ebe7ff", paddingTop: 16, display: "flex", gap: 16 }}>
           {/* Left — paste */}
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 6 }}>
             <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>粘贴内容</div>
-            <textarea rows={14}
-              style={{ width: "100%", borderRadius: 12, border: "1px solid #ded8fa", padding: 12, fontFamily: "monospace", fontSize: 13, background: "#fafafa", resize: "vertical", height: 260 }}
+            <textarea className="import-textarea"
               value={specContent} onChange={(e) => setSpecContent(e.target.value)}
               placeholder={`粘贴 OpenAPI JSON / YAML 内容…\n\n或先点击右侧上传文件`} />
           </div>
 
           {/* Right — upload */}
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 4 }}>
             <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>上传文件</div>
             <Upload.Dragger
               accept=".json,.yaml,.yml"
