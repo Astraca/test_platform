@@ -283,8 +283,12 @@ export function EndpointList() {
 
       {/* Table toolbar */}
       <Space style={{ marginBottom: 16 }}>
-        <Select placeholder="全部方法" allowClear style={{ width: 130 }} value={filter.method || undefined}
-          onChange={(v) => setFilter({ ...filter, method: v || "" })} options={METHODS.map((m) => ({ value: m, label: m }))} />
+        <Select placeholder="全部方法" allowClear style={{ width: 140 }} value={filter.method || undefined}
+          onChange={(v) => setFilter({ ...filter, method: v || "" })}
+          options={METHODS.map((m) => {
+            const cmap: Record<string, string> = { GET: "#059669", POST: "#3b82f6", PUT: "#d97706", PATCH: "#8b5cf6", DELETE: "#ef4444" };
+            return { value: m, label: <span style={{ color: cmap[m] || "#6b7280", fontWeight: 600 }}>{m}</span> };
+          })} />
         <Input allowClear placeholder="搜索路径…" value={filter.search}
           onChange={(e) => setFilter({ ...filter, search: e.target.value })} style={{ width: 240 }} />
       </Space>
@@ -317,7 +321,8 @@ export function EndpointList() {
               { title: "路径", dataIndex: "path", sorter: (a: Endpoint, b: Endpoint) => a.path.localeCompare(b.path), render: (v: string) => <code>{v}</code> },
               { title: "摘要", dataIndex: "summary", width: 200, render: (v: string | null) => v || "-" },
               { title: "标签", dataIndex: "tags", width: 140, render: (v: string[]) => (v || []).join(", ") || "-" },
-              { title: "创建时间", dataIndex: "created_at", width: 150, sorter: (a: Endpoint, b: Endpoint) => a.created_at.localeCompare(b.created_at), render: (v: string) => <code style={{ fontSize: 12 }}>{formatDateTime(v)}</code> },
+              { title: "创建时间", dataIndex: "created_at", width: 160, sorter: (a: Endpoint, b: Endpoint) => a.created_at.localeCompare(b.created_at),
+                render: (v: string) => <code style={{ fontSize: 12, whiteSpace: "nowrap" }}>{formatDateTime(v)}</code> },
               {
                 title: "操作", width: 170,
                 render: (_, r) => (
