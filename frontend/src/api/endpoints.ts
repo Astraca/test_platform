@@ -11,7 +11,10 @@ export function getEndpoint(id: number) {
 export function updateEndpoint(id: number, data: Partial<Endpoint>) {
   return api.put<Endpoint>(`/api/endpoints/${id}`, data);
 }
-export function importApiSpec(projectId: number, data: { name: string; spec_type: string; content: string }) {
+export function importApiSpec(
+  projectId: number,
+  data: { name: string; spec_type: string; raw_content: string },
+) {
   return api.post<ApiSpec>(`/api/projects/${projectId}/api-specs/import`, data);
 }
 export function listApiSpecs(projectId: number) {

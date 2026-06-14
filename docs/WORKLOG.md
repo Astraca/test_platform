@@ -78,7 +78,7 @@ security    安全相关变更
 | SPEC              | DONE | 已定义技术架构、数据模型、API、Runner、AI、Test Pack 规格 |
 | AGENTS.md         | DONE | 已定义 AI Coding Agent 开发规则                |
 | 后端项目骨架            | DONE | 已初始化 FastAPI + uv + Ruff + pytest，并提供 health check |
-| 前端完整页面            | DONE | 已实现 12 个功能页面 + 路由 + 统一 API client |
+| 前端完整页面            | DONE | 已实现 12 个功能页面 + 路由 + 统一 API client，并完成中文界面与基础布局优化 |
 | Project 模块        | DONE | 已实现通用 Project CRUD API 与 overview 占位统计 |
 | Environment 模块    | DONE | 已实现 Environment CRUD、默认环境切换与认证配置脱敏 |
 | OpenAPI 导入        | DONE | 已支持 OpenAPI JSON/YAML 导入并生成 Endpoint |
@@ -439,7 +439,7 @@ cd backend && uv run pytest
 | 相关模块 | Backend / Alembic / Assertion Engine / Variable Engine / HTTP Runner / TestRun / TestResult |
 | 完成人 | Codex |
 | 关联分支 | main |
-| 关联提交 | 提交后补充 |
+| 关联提交 | 未创建：Git 写入审批因当前环境 usage limit 被拒绝 |
 
 #### 完成内容
 
@@ -501,6 +501,74 @@ cd backend && uv run pytest         # 120 passed
 1. 开发 Quality Dashboard 质量看板。
 2. 开发 Code Scan 代码质量扫描模块。
 3. 开发 Test Pack Loader 测试包导入机制。
+
+---
+
+### 2026-06-14：优化前端中文界面与页面布局
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 前端中文化、布局优化与 OpenAPI 导入字段修正 |
+| 状态 | DONE |
+| 变更类型 | refactor / fix / docs |
+| 相关模块 | Frontend / API Client / docs |
+| 完成人 | Codex |
+| 关联分支 | main |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 将项目管理、项目概览、测试环境、接口资产、测试用例、测试用例详情、测试套件、执行记录、质量看板、代码扫描、测试包、AI 记录等前端页面可见文案统一改为中文。
+2. 新增前端标签与格式化工具，统一状态、来源、认证方式、扫描类型、AI 任务类型、日期时间和百分比显示。
+3. 重构全局 CSS，新增中文工作台风格的侧边栏、页面头部、面板、表格、指标卡、详情栅格、提示条、空/加载/错误状态样式。
+4. 修正 OpenAPI 导入 API client 和页面调用字段，将 `content` 改为后端契约要求的 `raw_content`。
+5. 保持平台核心通用，未加入科研分析系统专用字段或业务判断。
+
+#### 功能变化
+
+1. 前端系统界面从英文占位状态调整为中文平台界面。
+2. 主要列表和详情页布局更统一，移动端侧边栏和表格滚动体验更稳定。
+3. OpenAPI 文档导入请求与后端 API 契约保持一致。
+
+#### 影响范围
+
+1. `frontend/src/api/endpoints.ts`。
+2. `frontend/src/components/`。
+3. `frontend/src/pages/`。
+4. `frontend/src/styles.css`。
+5. `frontend/src/utils/labels.ts`。
+6. `docs/WORKLOG.md`。
+
+#### 验证结果
+
+已运行：
+
+```bash
+cd frontend && npm run lint
+cd frontend && npm run build
+```
+
+结果：
+
+```text
+前端 lint 通过。
+前端 build 通过。
+```
+
+本次未运行后端 `uv run ruff check .` 和 `uv run pytest`，原因：变更范围仅涉及前端展示层、前端 API client 和文档记录，未修改后端代码。
+
+本次未创建 Git commit，原因：执行 `git add` 写入 `.git` 索引时需要提权审批，但审批器因当前环境 usage limit 拒绝，无法继续完成提交。
+
+#### 遗留问题
+
+1. 本次未引入图标库和组件库，后续可以在设计系统任务中统一评估。
+2. 当前仍使用部分 `prompt` / `confirm` 轻量交互，后续可替换为中文表单弹窗和确认弹窗。
+
+#### 后续任务
+
+1. 补充项目编辑、环境编辑、用例编辑等更完整的中文表单交互。
+2. 为质量看板接入图表库并做趋势图可视化。
+3. 启动端到端联调，验证中文前端与后端全部 API 契约。
 
 ---
 
@@ -930,6 +998,38 @@ cd frontend && npm run build          # ✓ built
 #### 遗留问题
 
 无。MVP 所有 SPEC 定义的 API 和数据模型已全部实现。
+
+---
+
+### 2026-06-14：前端中文界面与 OpenAPI 导入字段修正
+
+| 字段 | 内容 |
+|---|---|
+| 变更类型 | refactor / fix / docs |
+| 影响模块 | Frontend / API Client |
+| 变更原因 | 当前前端页面仍有大量英文占位，且 OpenAPI 导入页面传参字段与后端契约不一致 |
+| 变更前行为 | 页面文案中英文混杂，OpenAPI 导入使用 `content` 字段提交 |
+| 变更后行为 | 页面主要文案统一为中文，OpenAPI 导入使用 `raw_content` 字段提交 |
+| 是否影响数据库 | 否 |
+| 是否影响 API | 否，未修改后端 API；前端调用修正为既有 API 契约 |
+| 是否影响前端 | 是 |
+| 是否影响 Test Pack | 否 |
+| 是否需要迁移 | 否 |
+| 是否更新测试 | 否，运行既有前端 lint/build 验证 |
+| 是否更新文档 | 是，更新 WORKLOG |
+
+#### 详细说明
+
+统一前端状态、来源、认证方式、扫描类型、AI 任务类型、日期时间和百分比显示，并将主页面调整为中文工作台布局。OpenAPI 导入请求字段改为 `raw_content`，避免前端无法按后端 schema 导入接口文档。
+
+#### 风险
+
+1. 当前仍保留少量浏览器原生 `prompt` / `confirm` 交互，体验可在后续表单组件任务中继续优化。
+2. 本次未引入图表库，质量趋势仍为轻量 CSS 展示。
+
+#### 验证方式
+
+通过 `cd frontend && npm run lint` 和 `cd frontend && npm run build` 验证。
 
 ## 6. 设计决策记录
 
