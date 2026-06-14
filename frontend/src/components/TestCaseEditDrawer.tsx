@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import {
   Drawer,
   Form,
@@ -10,6 +10,7 @@ import {
   message,
   Divider,
   Tag,
+  Modal,
 } from "antd";
 import {
   PlusOutlined,
@@ -18,7 +19,14 @@ import {
 import { updateTestCase } from "../api/testCases";
 import { listEndpoints } from "../api/endpoints";
 import type { TestCase, TestStep, Endpoint } from "../types/models";
-import { StatusCodeTag, SourceCodeTag, CaseTypeCodeTag, PriorityChip } from "./index";
+import {
+  StatusCodeTag,
+  SourceCodeTag,
+  CaseTypeCodeTag,
+  PriorityChip,
+  EndpointPathSelector,
+  JsonCodeEditor,
+} from "./index";
 
 const CASE_TYPES = ["api", "flow", "auth", "file_upload", "boundary", "negative", "performance_basic", "e2e"];
 const PRIORITIES = ["P0", "P1", "P2", "P3"];
@@ -32,7 +40,6 @@ const METHOD_COLORS: Record<string, string> = {
   DELETE: "#ef4444",
 };
 
-/** Colored method `<code>` tag — matches EndpointList style */
 function methodCode(m: string) {
   const c = METHOD_COLORS[m] || "#6b7280";
   return (
@@ -60,6 +67,32 @@ interface Props {
   onSaved: () => void;
 }
 
+/** Build a serializable snapshot for dirty comparison */
+function buildSnapshot(
+  name: string,
+  description: string,
+  caseType: string,
+  priority: string,
+  endpointId: number | null,
+  tags: string[],
+  steps: TestStep[],
+  rawBodyTexts: Record<number, string>,
+) {
+  return JSON.stringify({
+    name, description, caseType, priority, endpointId, tags,
+    steps: steps.map((s, i) => ({
+      name: s.name,
+      method: s.method,
+      path: s.path,
+      request_body: rawBodyTexts[i] ?? JSON.stringify(s.request_body || {}),
+      assertions: s.assertions,
+      extractors: s.extractors,
+      continue_on_failure: s.continue_on_failure,
+      timeout_seconds: s.timeout_seconds,
+    })),
+  });
+}
+
 export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -70,8 +103,13 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
   const [steps, setSteps] = useState<TestStep[]>([]);
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [saving, setSaving] = useState(false);
-  // Raw JSON text per step index (so typing isn't blocked by JSON.parse failures)
   const [rawBodyTexts, setRawBodyTexts] = useState<Record<number, string>>({});
+
+  // Dirty tracking
+  const initialSnapshot = useRef("");
+  const [dirty, setDirty] = useState(false);
+
+  // ── Init ────────────────────────────────────────────────────────────
 
   useEffect(() => {
     if (open && testCase) {
@@ -81,7 +119,6 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
       setPriority(testCase.priority);
       setEndpointId(testCase.endpoint_id);
       setTags(testCase.tags || []);
-      // Deep-clone steps so we don't mutate original
       const cloned = testCase.steps.map((s) => ({
         ...s,
         headers: { ...s.headers },
@@ -93,7 +130,6 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
         extractors: s.extractors.map((e) => ({ ...e })),
       }));
       setSteps(cloned);
-      // Init raw body texts from existing request_body
       const texts: Record<number, string> = {};
       cloned.forEach((s, i) => {
         if (s.request_body && typeof s.request_body === "object" && Object.keys(s.request_body).length > 0) {
@@ -101,21 +137,52 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
         }
       });
       setRawBodyTexts(texts);
-      // Load endpoints for selector
+
+      // Record initial snapshot *after* state is set (next tick)
+      setTimeout(() => {
+        initialSnapshot.current = buildSnapshot(
+          testCase.name, testCase.description || "", testCase.case_type,
+          testCase.priority, testCase.endpoint_id, testCase.tags || [],
+          cloned, texts,
+        );
+        setDirty(false);
+      }, 0);
+
       listEndpoints(testCase.project_id).then(setEndpoints).catch(() => setEndpoints([]));
     }
   }, [open, testCase]);
 
-  const handleSave = async () => {
-    if (!name.trim()) { message.warning("请输入用例名称"); return; }
-    // Finalize any unparsed JSON in raw body texts
+  // ── Dirty check ─────────────────────────────────────────────────────
+
+  const checkDirty = useCallback(() => {
+    const current = buildSnapshot(name, description, caseType, priority, endpointId, tags, steps, rawBodyTexts);
+    return current !== initialSnapshot.current;
+  }, [name, description, caseType, priority, endpointId, tags, steps, rawBodyTexts]);
+
+  // Update dirty flag whenever any field changes
+  useEffect(() => {
+    setDirty(checkDirty());
+  }, [checkDirty]);
+
+  // ── Save ────────────────────────────────────────────────────────────
+
+  const doSave = useCallback(async (): Promise<boolean> => {
+    if (!name.trim()) { message.warning("请输入用例名称"); return false; }
+    // Validate JSON in request bodies
+    for (let i = 0; i < steps.length; i++) {
+      const raw = (rawBodyTexts[i] || "").trim();
+      if (raw) {
+        try { JSON.parse(raw); } catch {
+          message.error(`步骤 ${i + 1} 请求体 JSON 格式错误`);
+          return false;
+        }
+      }
+    }
     const finalSteps = steps.map((s, i) => {
       const raw = (rawBodyTexts[i] || "").trim();
-      let body = s.request_body;
+      let body: Record<string, unknown> = {};
       if (raw) {
-        try { body = JSON.parse(raw); } catch { /* keep existing body */ }
-      } else {
-        body = {};
+        try { body = JSON.parse(raw); } catch { /* already validated */ }
       }
       return {
         step_order: i + 1,
@@ -145,18 +212,63 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
         steps: finalSteps,
       });
       message.success("用例已保存");
+      initialSnapshot.current = buildSnapshot(
+        name, description, caseType, priority, endpointId, tags, steps, rawBodyTexts,
+      );
+      setDirty(false);
       onSaved();
-      onClose();
+      return true;
     } catch (e) {
       message.error(`保存失败：${(e as Error).message}`);
+      return false;
     } finally {
       setSaving(false);
     }
-  };
+  }, [name, description, caseType, priority, endpointId, tags, steps, rawBodyTexts, testCase.id, onSaved]);
+
+  // ── Close guard ─────────────────────────────────────────────────────
+
+  const doClose = useCallback(() => {
+    if (dirty) {
+      Modal.confirm({
+        title: "存在未保存的修改",
+        content: "当前测试用例已被修改，关闭后未保存内容将丢失。是否保存？",
+        okText: "保存并关闭",
+        cancelText: "继续编辑",
+        onOk: async () => {
+          const ok = await doSave();
+          if (ok) onClose();
+          else throw new Error("save_failed");
+        },
+        onCancel: () => {
+          // Continue editing — modal closes, drawer stays
+        },
+        footer: (_, { OkBtn, CancelBtn }) => (
+          <Space>
+            <Button
+              danger
+              onClick={() => {
+                Modal.destroyAll();
+                onClose();
+              }}
+            >
+              放弃修改
+            </Button>
+            <CancelBtn />
+            <OkBtn />
+          </Space>
+        ),
+      });
+    } else {
+      onClose();
+    }
+  }, [dirty, onClose, doSave]);
+
+  // ── Step helpers ────────────────────────────────────────────────────
 
   const addStep = () => {
     setSteps([...steps, {
-      id: -Date.now(), // temp negative id for key
+      id: -Date.now(),
       test_case_id: testCase.id,
       step_order: steps.length + 1,
       name: `步骤 ${steps.length + 1}`,
@@ -182,7 +294,15 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
 
   const deleteStep = (idx: number) => {
     if (steps.length <= 1) { message.warning("至少保留一个步骤"); return; }
-    setSteps(steps.filter((_, i) => i !== idx));
+    const newSteps = steps.filter((_, i) => i !== idx);
+    // Rebuild rawBodyTexts with shifted indices
+    const newTexts: Record<number, string> = {};
+    newSteps.forEach((_, i) => {
+      const oldIdx = i >= idx ? i + 1 : i;
+      if (rawBodyTexts[oldIdx] !== undefined) newTexts[i] = rawBodyTexts[oldIdx];
+    });
+    setRawBodyTexts(newTexts);
+    setSteps(newSteps);
   };
 
   const addAssertion = (stepIdx: number) => {
@@ -204,19 +324,20 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
     setSteps(steps.map((st, i) => (i === stepIdx ? { ...st, assertions } : st)));
   };
 
-  // ── Render ────────────────────────────────────────────────────────
+  // ── Render ──────────────────────────────────────────────────────────
 
   return (
     <Drawer
       title="编辑测试用例"
       open={open}
-      onClose={onClose}
+      onClose={doClose}
       width={860}
-      destroyOnClose
+      keyboard={false}
+      maskClosable={false}
       extra={
         <Space>
-          <Button onClick={onClose}>取消</Button>
-          <Button type="primary" onClick={handleSave} loading={saving}>保存</Button>
+          <Button onClick={doClose}>取消</Button>
+          <Button type="primary" onClick={doSave} loading={saving}>保存</Button>
         </Space>
       }
     >
@@ -289,12 +410,31 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
 
       <Divider style={{ borderColor: "#ebe7ff", margin: "0 0 24px" }} />
 
-      {/* ── Steps ────────────────────────────────────────────────────── */}
-      <div style={{ marginBottom: 12, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <h4 style={{ color: "#6F5ED6", fontWeight: 600, margin: 0, fontSize: 14 }}>测试步骤（{steps.length}）</h4>
-        <Button size="small" type="dashed" icon={<PlusOutlined />} onClick={addStep}>新增步骤</Button>
+      {/* ── Steps sticky toolbar ─────────────────────────────────────── */}
+      <div
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 5,
+          background: "rgba(255, 255, 255, 0.92)",
+          backdropFilter: "blur(12px)",
+          borderBottom: "1px solid rgba(222, 216, 250, 0.72)",
+          padding: "8px 0 12px",
+          marginBottom: 12,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+        }}
+      >
+        <h4 style={{ color: "#6F5ED6", fontWeight: 600, margin: 0, fontSize: 14 }}>
+          测试步骤（{steps.length}）
+        </h4>
+        <Button size="small" type="dashed" icon={<PlusOutlined />} onClick={addStep}>
+          新增步骤
+        </Button>
       </div>
 
+      {/* ── Steps ────────────────────────────────────────────────────── */}
       {steps.map((step, idx) => (
         <div
           key={step.id || idx}
@@ -306,7 +446,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
             marginBottom: 12,
           }}
         >
-          <div style={{ display: "flex", gap: 12, marginBottom: 12, alignItems: "center" }}>
+          <div style={{ display: "flex", gap: 10, marginBottom: 12, alignItems: "center", flexWrap: "wrap" }}>
             <Tag style={{ background: "#F0EDFF", color: "#6F5ED6", border: "none", fontWeight: 600, borderRadius: 6 }}>
               步骤 {idx + 1}
             </Tag>
@@ -315,7 +455,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
               placeholder="步骤名称"
               value={step.name}
               onChange={(e) => updateStep(idx, { name: e.target.value })}
-              style={{ flex: 1 }}
+              style={{ flex: 1, minWidth: 100 }}
             />
             <Select
               size="small"
@@ -324,13 +464,16 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
               style={{ width: 100 }}
               options={METHODS.map((m) => ({ value: m, label: methodCode(m) }))}
             />
-            <Input
-              size="small"
-              placeholder="/api/path"
-              value={step.path}
-              onChange={(e) => updateStep(idx, { path: e.target.value })}
-              style={{ flex: 1 }}
-            />
+            <div style={{ flex: 2, minWidth: 180 }}>
+              <EndpointPathSelector
+                projectId={testCase.project_id}
+                method={step.method}
+                path={step.path}
+                onChange={({ method: m, path: p }) => {
+                  updateStep(idx, { method: m, path: p } as Partial<TestStep>);
+                }}
+              />
+            </div>
             {steps.length > 1 && (
               <Popconfirm title="删除此步骤？" onConfirm={() => deleteStep(idx)}>
                 <Button size="small" danger icon={<DeleteOutlined />} />
@@ -338,25 +481,20 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
             )}
           </div>
 
-          {/* Request body */}
+          {/* Request body — Monaco JSON editor */}
           <div style={{ marginBottom: 12 }}>
-            <span style={{ fontSize: 12, color: "#6D6780", fontWeight: 500 }}>请求体 (JSON)：</span>
-            <Input.TextArea
-              size="small"
-              rows={3}
-              placeholder='{"key": "value"}'
+            <JsonCodeEditor
               value={rawBodyTexts[idx] ?? ""}
-              onChange={(e) => {
-                const text = e.target.value;
+              onChange={(text) => {
                 setRawBodyTexts({ ...rawBodyTexts, [idx]: text });
                 try {
                   const parsed = text.trim() ? JSON.parse(text) : {};
                   updateStep(idx, { request_body: parsed });
                 } catch {
-                  // Keep raw text even when JSON is incomplete; parse on save
+                  // Keep raw text even when JSON is incomplete; validate on save
                 }
               }}
-              style={{ fontFamily: "monospace", fontSize: 12, marginTop: 4 }}
+              height={160}
             />
           </div>
 
@@ -411,7 +549,6 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
                   value={as.expected !== undefined ? String(as.expected) : ""}
                   onChange={(e) => {
                     const v = e.target.value;
-                    // Try to parse as number
                     const num = Number(v);
                     updateAssertion(idx, asIdx, { expected: isNaN(num) ? v : num });
                   }}
