@@ -31,6 +31,7 @@ import {
 const CASE_TYPES = ["api", "flow", "auth", "file_upload", "boundary", "negative", "performance_basic", "e2e"];
 const PRIORITIES = ["P0", "P1", "P2", "P3"];
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+const ALL_METHODS = [{ value: "ALL", label: "全部" }, ...METHODS.map((m) => ({ value: m, label: m }))];
 
 const METHOD_COLORS: Record<string, string> = {
   GET: "#059669",
@@ -104,6 +105,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [saving, setSaving] = useState(false);
   const [rawBodyTexts, setRawBodyTexts] = useState<Record<number, string>>({});
+  const [stepNameErrors, setStepNameErrors] = useState<Record<number, boolean>>({});
 
   // Dirty tracking
   const initialSnapshot = useRef("");
@@ -168,6 +170,14 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
 
   const doSave = useCallback(async (): Promise<boolean> => {
     if (!name.trim()) { message.warning("请输入用例名称"); return false; }
+    // Validate step names
+    for (let i = 0; i < steps.length; i++) {
+      if (!steps[i].name.trim()) {
+        message.warning(`步骤 ${i + 1} 名称不能为空`);
+        setStepNameErrors((s) => ({ ...s, [i]: true }));
+        return false;
+      }
+    }
     // Validate JSON in request bodies
     for (let i = 0; i < steps.length; i++) {
       const raw = (rawBodyTexts[i] || "").trim();
@@ -187,7 +197,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
       return {
         step_order: i + 1,
         name: s.name,
-        method: s.method,
+        method: s.method === "ALL" ? "GET" : s.method,
         path: s.path,
         headers: s.headers,
         query_params: s.query_params,
@@ -272,7 +282,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
       test_case_id: testCase.id,
       step_order: 1,
       name: `步骤 1`,
-      method: "GET",
+      method: "ALL",
       path: "/",
       headers: {},
       query_params: {},
@@ -460,22 +470,40 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
             </Tag>
             <Input
               size="small"
-              placeholder="步骤名称"
+              allowClear
+              placeholder="步骤名称（必填）"
               value={step.name}
-              onChange={(e) => updateStep(idx, { name: e.target.value })}
+              status={stepNameErrors[idx] ? "error" : undefined}
+              onChange={(e) => {
+                updateStep(idx, { name: e.target.value });
+                if (stepNameErrors[idx] && e.target.value.trim()) {
+                  setStepNameErrors({ ...stepNameErrors, [idx]: false });
+                }
+              }}
+              onBlur={() => {
+                setStepNameErrors({ ...stepNameErrors, [idx]: !step.name.trim() });
+              }}
               style={{ flex: 1, minWidth: 100 }}
             />
             <Select
               size="small"
               value={step.method}
-              onChange={(v) => updateStep(idx, { method: v })}
+              onChange={(v) => {
+                updateStep(idx, { method: v });
+                // Clear path when switching method to trigger fresh endpoint search
+              }}
               style={{ width: 100 }}
-              options={METHODS.map((m) => ({ value: m, label: methodCode(m) }))}
+              options={ALL_METHODS.map((m) => ({
+                value: m.value,
+                label: m.value === "ALL"
+                  ? <span style={{ color: "#6D6780", fontWeight: 500, fontSize: 12 }}>全部</span>
+                  : methodCode(m.value),
+              }))}
             />
             <div style={{ flex: 2, minWidth: 180 }}>
               <EndpointPathSelector
                 projectId={testCase.project_id}
-                method={step.method}
+                method={step.method === "ALL" ? "" : step.method}
                 path={step.path}
                 onChange={({ method: m, path: p }) => {
                   updateStep(idx, { method: m, path: p } as Partial<TestStep>);

@@ -41,8 +41,14 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
     if (!inputValue || !inputValue.startsWith("/")) return [];
     const q = inputValue.toLowerCase();
 
+    // Filter endpoints by method if one is selected (ALL or empty = no filter)
+    const methodFilter = method && method !== "ALL" ? method : "";
+    const candidates = methodFilter
+      ? endpoints.filter((ep) => ep.method === methodFilter)
+      : endpoints;
+
     // Sort: prefix match first, then contains match, then by method/path
-    const scored = endpoints
+    const scored = candidates
       .map((ep) => {
         const epPath = ep.path.toLowerCase();
         let score = 0;
@@ -88,7 +94,7 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
       endpointId: ep.id,
       method: ep.method,
     }));
-  }, [inputValue, endpoints]);
+  }, [inputValue, endpoints, method]);
 
   // Track whether current path matches an endpoint (for "not associated" hint)
   const matchedEp = useMemo(

@@ -19,9 +19,11 @@ const { Sider, Content } = AntLayout;
 function useSelectedKeys() {
   const { pathname } = useLocation();
   const parts = pathname.split("/").filter(Boolean);
-  if (parts.length >= 3) return [`/projects/:projectId/${parts[2]}`];
+  // Use actual project ID from URL so it matches menu item keys
+  if (parts.length >= 3 && parts[0] === "projects" && parts[1].match(/^\d+$/))
+    return [`/projects/${parts[1]}/${parts[2]}`];
   if (parts.length >= 2 && parts[0] === "projects" && parts[1].match(/^\d+$/))
-    return [`/projects/:projectId`];
+    return [`/projects/${parts[1]}`];
   return [pathname];
 }
 
