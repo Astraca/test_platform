@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Table, Select, Button, Space, Modal, Input, Popconfirm, message } from "antd";
-import { ImportOutlined, EditOutlined, DeleteOutlined, CheckCircleFilled, CloseCircleFilled, CheckSquareOutlined, CloseSquareOutlined } from "@ant-design/icons";
+import { ImportOutlined, EditOutlined, DeleteOutlined, CheckCircleFilled, CloseCircleFilled, MinusCircleFilled } from "@ant-design/icons";
 import { listEndpoints, importApiSpec, updateEndpoint, deleteEndpoint } from "../api/endpoints";
 import type { Endpoint } from "../types/models";
 import { Loading, ErrorBlock, Empty } from "../components";
@@ -123,15 +123,21 @@ export function EndpointList() {
             pagination={{ defaultPageSize: 10, pageSizeOptions: [5, 10, 15], showSizeChanger: true }}
             columns={[
               {
-                title: (
-                  <Space size={6}>
-                    <CheckSquareOutlined style={{ color: "#5BB98C", fontSize: 18, cursor: "pointer" }}
-                      onClick={() => handleEnableAll(true)} title="全部启用" />
-                    <CloseSquareOutlined style={{ color: "#E76F7A", fontSize: 18, cursor: "pointer" }}
-                      onClick={() => handleEnableAll(false)} title="全部禁用" />
-                  </Space>
-                ),
-                width: 80,
+                title: (() => {
+                  const allOn = data.every((ep) => ep.enabled);
+                  const allOff = data.every((ep) => !ep.enabled);
+                  if (allOn) {
+                    return <CloseCircleFilled style={{ color: "#E76F7A", fontSize: 19, cursor: "pointer" }}
+                      onClick={() => handleEnableAll(false)} title="全部禁用" />;
+                  }
+                  if (allOff) {
+                    return <CheckCircleFilled style={{ color: "#5BB98C", fontSize: 19, cursor: "pointer" }}
+                      onClick={() => handleEnableAll(true)} title="全部启用" />;
+                  }
+                  return <MinusCircleFilled style={{ color: "#9A94AD", fontSize: 19, cursor: "pointer" }}
+                    onClick={() => handleEnableAll(true)} title="全部启用" />;
+                })(),
+                width: 60,
                 render: (_, r) => (
                   <span onClick={() => handleToggleEnable(r, !r.enabled)} style={{ cursor: "pointer", fontSize: 18 }}>
                     {r.enabled
