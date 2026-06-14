@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Table, Button, Input, Select, Space, Popconfirm, Modal, message } from "antd";
-import { PlusOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
+import { Table, Button, Input, Select, Space, Popconfirm, Modal, Result, message } from "antd";
+import { PlusOutlined, DeleteOutlined, EditOutlined, ExperimentOutlined } from "@ant-design/icons";
 import { listProjects, createProject, updateProject, deleteProject } from "../api/projects";
 import type { Project } from "../types/models";
 import { Loading, ErrorBlock } from "../components";
@@ -77,8 +77,30 @@ export function ProjectList() {
         </Space>
       </Modal>
 
-      <div className="soft-card" style={{ padding: 0 }}>
-        <Table<Project> dataSource={data} rowKey="id" pagination={false}
+      {data.length === 0 ? (
+        <div className="soft-card" style={{ padding: 64, textAlign: "center" }}>
+          <Result
+            icon={<ExperimentOutlined style={{ fontSize: 64, color: "#9B8AE8", opacity: 0.5 }} />}
+            title={<span style={{ fontSize: 20, fontWeight: 600, color: "#2F2B3F" }}>还没有项目</span>}
+            subTitle={
+              <span style={{ color: "#6D6780", fontSize: 14 }}>
+                创建一个被测项目来开始管理测试资产。<br />
+                每个项目对应一个被测系统，支持配置多套环境、导入接口文档、编写用例和自动化执行。
+              </span>
+            }
+            extra={
+              <Space>
+                <Input placeholder="输入第一个项目名称" value={name}
+                  onChange={(e) => setName(e.target.value)} onPressEnter={handleCreate}
+                  style={{ width: 240 }} />
+                <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建项目</Button>
+              </Space>
+            }
+          />
+        </div>
+      ) : (
+        <div className="soft-card" style={{ padding: 0 }}>
+          <Table<Project> dataSource={data} rowKey="id" pagination={false}
           columns={[
             { title: "ID", dataIndex: "id", width: 64 },
             { title: "名称", dataIndex: "name", render: (v, r) =>
@@ -98,6 +120,7 @@ export function ProjectList() {
           ]}
         />
       </div>
+      )}
     </div>
   );
 }
