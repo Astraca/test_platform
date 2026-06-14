@@ -287,7 +287,7 @@ export function EndpointList() {
           onChange={(v) => setFilter({ ...filter, method: v || "" })}
           options={METHODS.map((m) => {
             const cmap: Record<string, string> = { GET: "#059669", POST: "#3b82f6", PUT: "#d97706", PATCH: "#8b5cf6", DELETE: "#ef4444" };
-            return { value: m, label: <span style={{ color: cmap[m] || "#6b7280", fontWeight: 600 }}>{m}</span> };
+            return { value: m, label: <code style={{ background: cmap[m] || "#6b7280", color: "#fff", padding: "2px 8px", borderRadius: 4, fontWeight: 700, fontSize: 11 }}>{m}</code> };
           })} />
         <Input allowClear placeholder="搜索路径…" value={filter.search}
           onChange={(e) => setFilter({ ...filter, search: e.target.value })} style={{ width: 240 }} />

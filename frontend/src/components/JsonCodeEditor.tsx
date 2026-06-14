@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import Editor, { type OnMount } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
 import { Button, Space, message } from "antd";
@@ -13,9 +13,24 @@ interface Props {
 
 export function JsonCodeEditor({ value, onChange, height = 160, readOnly }: Props) {
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null);
+  const [jsonError, setJsonError] = useState(false);
 
   const handleMount: OnMount = (ed) => {
     editorRef.current = ed;
+    // Validate JSON on blur
+    ed.onDidBlurEditorText(() => {
+      const text = ed.getValue().trim();
+      if (text) {
+        try {
+          JSON.parse(text);
+          setJsonError(false);
+        } catch {
+          setJsonError(true);
+        }
+      } else {
+        setJsonError(false);
+      }
+    });
   };
 
   const handleFormat = () => {
@@ -69,12 +84,21 @@ export function JsonCodeEditor({ value, onChange, height = 160, readOnly }: Prop
         </Space>
       </div>
 
-      <div className="monaco-wrap">
+      <div
+        className="monaco-wrap"
+        style={{
+          borderColor: jsonError ? "#E76F7A" : undefined,
+          boxShadow: jsonError ? "0 0 0 2px rgba(231, 111, 122, 0.18)" : undefined,
+        }}
+      >
         <Editor
           height={height}
           language="json"
           value={value}
-          onChange={(v) => onChange(v ?? "")}
+          onChange={(v) => {
+            setJsonError(false);
+            onChange(v ?? "");
+          }}
           onMount={handleMount}
           theme="openapi-light"
           beforeMount={(monaco) => {
@@ -124,6 +148,11 @@ export function JsonCodeEditor({ value, onChange, height = 160, readOnly }: Prop
           }}
         />
       </div>
+      {jsonError && (
+        <div style={{ fontSize: 11, color: "#E76F7A", marginTop: 4, paddingLeft: 2 }}>
+          JSON 格式错误，请检查括号、引号或逗号
+        </div>
+      )}
     </div>
   );
 }

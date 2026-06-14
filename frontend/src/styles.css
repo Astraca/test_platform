@@ -225,9 +225,18 @@ body {
 }
 
 .sidebar-light .ant-menu-item-selected {
-  background: var(--color-bg-soft) !important;
+  background: linear-gradient(135deg, #ede9fe 0%, #f0edff 100%) !important;
   color: #6F5ED6 !important;
   font-weight: 600;
+  box-shadow:
+    inset 3px 3px 6px rgba(126, 108, 211, 0.08),
+    inset -3px -3px 6px rgba(255, 255, 255, 0.7);
+  border-left: 3px solid #9B8AE8 !important;
+}
+
+.sidebar-light .ant-menu-item:not(.ant-menu-item-selected):hover {
+  background: rgba(240, 237, 255, 0.45) !important;
+  color: #7c3aed !important;
 }
 
 /* ── Ant Design overrides ───────────────────────────────────────────── */
