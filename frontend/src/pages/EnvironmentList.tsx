@@ -230,7 +230,7 @@ export function EnvironmentList() {
               style: { textAlign: "center" },
             }}
             columns={[
-              { title: "名称", dataIndex: "name", width: 120, sorter: (a: Environment, b: Environment) => a.name.localeCompare(b.name) },
+              { title: "名称", dataIndex: "name", width: 120, sorter: (a: Environment, b: Environment) => a.name.localeCompare(b.name, undefined, { numeric: true }) },
               { title: "Base URL", dataIndex: "base_url", width: 220, sorter: (a: Environment, b: Environment) => a.base_url.localeCompare(b.base_url),
                 render: (v: string) => <code style={{ fontSize: 12 }}>{v}</code> },
               { title: "认证", dataIndex: "auth_type", width: 110, sorter: (a: Environment, b: Environment) => a.auth_type.localeCompare(b.auth_type),
