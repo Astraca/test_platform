@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Table, Select, Button, Space, Modal, Input, Popconfirm, message } from "antd";
-import { ImportOutlined, EditOutlined, DeleteOutlined, CheckCircleFilled, CloseCircleFilled } from "@ant-design/icons";
+import { ImportOutlined, EditOutlined, DeleteOutlined, CheckCircleFilled, CloseCircleFilled, CheckSquareOutlined, CloseSquareOutlined } from "@ant-design/icons";
 import { listEndpoints, importApiSpec, updateEndpoint, deleteEndpoint } from "../api/endpoints";
 import type { Endpoint } from "../types/models";
 import { Loading, ErrorBlock, Empty } from "../components";
@@ -17,9 +17,6 @@ export function EndpointList() {
   const [filter, setFilter] = useState({ method: "", tag: "" });
   const [showImport, setShowImport] = useState(false);
   const [specContent, setSpecContent] = useState("");
-
-  // batch state
-  const [batchLoading, setBatchLoading] = useState(false);
 
   // edit modal
   const [editOpen, setEditOpen] = useState(false);
@@ -46,19 +43,25 @@ export function EndpointList() {
 
   const handleToggleEnable = async (ep: Endpoint, checked: boolean) => {
     await updateEndpoint(ep.id, { enabled: checked });
-    message.info(`${ep.method} ${ep.path} 已${checked ? "启用" : "禁用"}`, 2);
+    if (checked) {
+      message.success(`${ep.method} ${ep.path} 已启用`, 2);
+    } else {
+      message.error(`${ep.method} ${ep.path} 已禁用`, 2);
+    }
     load();
   };
 
   const handleEnableAll = async (enable: boolean) => {
     if (!data) return;
-    setBatchLoading(true);
     const targets = data.filter((ep) => ep.enabled !== enable);
     for (const ep of targets) {
       await updateEndpoint(ep.id, { enabled: enable });
     }
-    setBatchLoading(false);
-    message.info(enable ? `已启用全部 ${targets.length} 个接口` : `已禁用全部 ${targets.length} 个接口`, 3);
+    if (enable) {
+      message.success(`已启用 ${targets.length} 个接口`, 3);
+    } else {
+      message.error(`已禁用 ${targets.length} 个接口`, 3);
+    }
     load();
   };
 
@@ -121,18 +124,14 @@ export function EndpointList() {
             columns={[
               {
                 title: (
-                  <Space size={4}>
-                    <Button size="small" type="link" loading={batchLoading}
-                      onClick={() => handleEnableAll(true)} style={{ padding: 0, fontSize: 12 }}>
-                      全部启用
-                    </Button>
-                    <Button size="small" type="link" danger
-                      onClick={() => handleEnableAll(false)} style={{ padding: 0, fontSize: 12 }}>
-                      全部禁用
-                    </Button>
+                  <Space size={6}>
+                    <CheckSquareOutlined style={{ color: "#5BB98C", fontSize: 18, cursor: "pointer" }}
+                      onClick={() => handleEnableAll(true)} title="全部启用" />
+                    <CloseSquareOutlined style={{ color: "#E76F7A", fontSize: 18, cursor: "pointer" }}
+                      onClick={() => handleEnableAll(false)} title="全部禁用" />
                   </Space>
                 ),
-                width: 140,
+                width: 80,
                 render: (_, r) => (
                   <span onClick={() => handleToggleEnable(r, !r.enabled)} style={{ cursor: "pointer", fontSize: 18 }}>
                     {r.enabled
