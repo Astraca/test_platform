@@ -2,11 +2,16 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
-from app.schemas.test_case import TestCaseCreate, TestCaseRead, TestCaseUpdate
+from app.schemas.test_case import (
+    TestCaseCreate,
+    TestCaseListResponse,
+    TestCaseRead,
+    TestCaseUpdate,
+)
 from app.schemas.test_run import TestRunCreate, TestRunRead
 from app.services import environment_service, project_service, test_case_service
 from app.services.test_case_service import EndpointProjectMismatchError
@@ -35,15 +40,22 @@ def create_test_case(project_id: int, payload: TestCaseCreate, db: DbSession) ->
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
 
-@router.get("/projects/{project_id}/test-cases", response_model=list[TestCaseRead])
+@router.get(
+    "/projects/{project_id}/test-cases",
+    response_model=TestCaseListResponse,
+)
 def list_test_cases(
     project_id: int,
     db: DbSession,
     status: str | None = None,
     source: str | None = None,
     case_type: str | None = None,
-) -> list[TestCaseRead]:
-    """List test cases for a project."""
+    priority: str | None = None,
+    keyword: str | None = None,
+    page: int | None = Query(default=None, ge=1),
+    page_size: int | None = Query(default=None, ge=1, le=100),
+) -> TestCaseListResponse:
+    """List test cases for a project with optional filters and pagination."""
     if project_service.get_project(db, project_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
     return test_case_service.list_test_cases(
@@ -52,6 +64,10 @@ def list_test_cases(
         status=status,
         source=source,
         case_type=case_type,
+        priority=priority,
+        keyword=keyword,
+        page=page,
+        page_size=page_size,
     )
 
 
@@ -95,6 +111,20 @@ def approve_test_case(case_id: int, db: DbSession) -> TestCaseRead:
     return test_case_service.approve_test_case(db, test_case)
 
 
+@router.post("/test-cases/{case_id}/return-to-draft", response_model=TestCaseRead)
+def return_to_draft(case_id: int, db: DbSession) -> TestCaseRead:
+    """Return a pending_review test case to draft."""
+    test_case = test_case_service.get_test_case(db, case_id)
+    if test_case is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test case not found")
+    if test_case.status != "pending_review":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only pending_review cases can be returned to draft",
+        )
+    return test_case_service.return_to_draft(db, test_case)
+
+
 @router.post("/test-cases/{case_id}/disable", response_model=TestCaseRead)
 def disable_test_case(case_id: int, db: DbSession) -> TestCaseRead:
     """Disable a test case."""
@@ -102,6 +132,20 @@ def disable_test_case(case_id: int, db: DbSession) -> TestCaseRead:
     if test_case is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test case not found")
     return test_case_service.disable_test_case(db, test_case)
+
+
+@router.post("/test-cases/{case_id}/enable", response_model=TestCaseRead)
+def enable_test_case(case_id: int, db: DbSession) -> TestCaseRead:
+    """Re-enable a disabled test case (back to draft)."""
+    test_case = test_case_service.get_test_case(db, case_id)
+    if test_case is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test case not found")
+    if test_case.status != "disabled":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Only disabled cases can be enabled",
+        )
+    return test_case_service.enable_test_case(db, test_case)
 
 
 @router.post("/test-cases/{case_id}/duplicate", response_model=TestCaseRead)

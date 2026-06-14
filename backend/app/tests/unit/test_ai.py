@@ -81,7 +81,7 @@ def test_generate_test_cases(
     # Verify generated cases are pending_review
     cases_response = client.get(f"/api/projects/{ai_project.id}/test-cases?source=ai_generated")
     assert cases_response.status_code == 200
-    cases = cases_response.json()
+    cases = cases_response.json()["items"]
     assert len(cases) >= 3
     for case in cases:
         assert case["source"] == "ai_generated"

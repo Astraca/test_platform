@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Modal, Tabs, Table, Button, Input, Select, Switch, Space, Popconfirm, message } from "antd";
+import { Modal, Tabs, Table, Button, Input, Select, Switch, Popconfirm, message } from "antd";
 import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
 import type { Endpoint } from "../types/models";
 import { updateEndpoint } from "../api/endpoints";

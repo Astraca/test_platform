@@ -123,7 +123,7 @@ def test_apply_research_analysis_pack(client: TestClient, tp_project: Project):
     # Verify cases were created with testpack source and approved status
     cases_response = client.get(f"/api/projects/{tp_project.id}/test-cases?source=testpack")
     assert cases_response.status_code == 200
-    cases = cases_response.json()
+    cases = cases_response.json()["items"]
     assert len(cases) >= 2
     for case in cases:
         assert case["source"] == "testpack"

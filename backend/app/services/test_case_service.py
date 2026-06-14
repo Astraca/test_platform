@@ -1,11 +1,16 @@
 """Test case business logic."""
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.endpoint import Endpoint
 from app.models.test_case import TestCase, TestStep
-from app.schemas.test_case import TestCaseCreate, TestCaseUpdate, TestStepCreate
+from app.schemas.test_case import (
+    TestCaseCreate,
+    TestCaseListResponse,
+    TestCaseUpdate,
+    TestStepCreate,
+)
 
 
 class EndpointProjectMismatchError(ValueError):
@@ -24,23 +29,75 @@ def create_test_case(db: Session, project_id: int, payload: TestCaseCreate) -> T
     return test_case
 
 
+def _base_query(project_id: int):
+    """Return a base select statement with eager-loaded relationships."""
+    return (
+        select(TestCase)
+        .where(TestCase.project_id == project_id)
+        .options(selectinload(TestCase.endpoint), selectinload(TestCase.steps))
+    )
+
+
 def list_test_cases(
     db: Session,
     project_id: int,
     status: str | None = None,
     source: str | None = None,
     case_type: str | None = None,
-) -> list[TestCase]:
-    """List test cases with optional filters."""
-    statement = select(TestCase).where(TestCase.project_id == project_id)
+    priority: str | None = None,
+    keyword: str | None = None,
+    page: int | None = None,
+    page_size: int | None = None,
+) -> TestCaseListResponse:
+    """List test cases with optional filters and pagination."""
+    statement = _base_query(project_id)
+
     if status:
         statement = statement.where(TestCase.status == status)
     if source:
         statement = statement.where(TestCase.source == source)
     if case_type:
         statement = statement.where(TestCase.case_type == case_type)
-    statement = statement.order_by(TestCase.id)
-    return list(db.scalars(statement).unique().all())
+    if priority:
+        statement = statement.where(TestCase.priority == priority)
+    if keyword:
+        pattern = f"%{keyword}%"
+        statement = statement.where(
+            TestCase.name.ilike(pattern) | TestCase.description.ilike(pattern)
+        )
+
+    # Count total before pagination
+    count_stmt = select(func.count()).select_from(TestCase).where(
+        TestCase.project_id == project_id
+    )
+    if status:
+        count_stmt = count_stmt.where(TestCase.status == status)
+    if source:
+        count_stmt = count_stmt.where(TestCase.source == source)
+    if case_type:
+        count_stmt = count_stmt.where(TestCase.case_type == case_type)
+    if priority:
+        count_stmt = count_stmt.where(TestCase.priority == priority)
+    if keyword:
+        count_stmt = count_stmt.where(
+            TestCase.name.ilike(pattern) | TestCase.description.ilike(pattern)
+        )
+    total = db.scalar(count_stmt) or 0
+
+    statement = statement.order_by(TestCase.id.desc())
+
+    if page is not None and page_size is not None:
+        offset = (page - 1) * page_size
+        statement = statement.offset(offset).limit(page_size)
+        items = list(db.scalars(statement).unique().all())
+        return TestCaseListResponse(
+            items=items, total=total, page=page, page_size=page_size
+        )
+
+    items = list(db.scalars(statement).unique().all())
+    return TestCaseListResponse(
+        items=items, total=total, page=1, page_size=max(total, 1)
+    )
 
 
 def get_test_case(db: Session, case_id: int) -> TestCase | None:
@@ -76,9 +133,25 @@ def approve_test_case(db: Session, test_case: TestCase) -> TestCase:
     return test_case
 
 
+def return_to_draft(db: Session, test_case: TestCase) -> TestCase:
+    """Return a pending_review test case to draft."""
+    test_case.status = "draft"
+    db.commit()
+    db.refresh(test_case)
+    return test_case
+
+
 def disable_test_case(db: Session, test_case: TestCase) -> TestCase:
     """Disable a test case."""
     test_case.status = "disabled"
+    db.commit()
+    db.refresh(test_case)
+    return test_case
+
+
+def enable_test_case(db: Session, test_case: TestCase) -> TestCase:
+    """Re-enable a disabled test case (back to draft)."""
+    test_case.status = "draft"
     db.commit()
     db.refresh(test_case)
     return test_case
@@ -89,11 +162,11 @@ def duplicate_test_case(db: Session, test_case: TestCase) -> TestCase:
     duplicated = TestCase(
         project_id=test_case.project_id,
         endpoint_id=test_case.endpoint_id,
-        name=f"{test_case.name} Copy",
+        name=f"{test_case.name} 副本",
         description=test_case.description,
         case_type=test_case.case_type,
         priority=test_case.priority,
-        source=test_case.source,
+        source="manual",
         status="draft",
         tags=list(test_case.tags),
         preconditions=dict(test_case.preconditions),

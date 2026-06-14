@@ -57,6 +57,21 @@ class TestCase(Base):
         cascade="all, delete-orphan",
     )
 
+    @property
+    def step_count(self) -> int:
+        """Return the number of test steps (computed from relationship)."""
+        return len(self.steps)
+
+    @property
+    def endpoint_method(self) -> str | None:
+        """Return the HTTP method of the associated endpoint."""
+        return self.endpoint.method if self.endpoint else None
+
+    @property
+    def endpoint_path(self) -> str | None:
+        """Return the path of the associated endpoint."""
+        return self.endpoint.path if self.endpoint else None
+
 
 class TestStep(Base):
     """A single executable step inside a test case."""

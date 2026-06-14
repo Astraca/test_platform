@@ -83,6 +83,9 @@ export interface TestCase {
   id: number;
   project_id: number;
   endpoint_id: number | null;
+  endpoint_method: string | null;
+  endpoint_path: string | null;
+  step_count: number;
   name: string;
   description: string | null;
   case_type: string;
@@ -94,6 +97,13 @@ export interface TestCase {
   steps: TestStep[];
   created_at: string;
   updated_at: string;
+}
+
+export interface TestCaseListResponse {
+  items: TestCase[];
+  total: number;
+  page: number;
+  page_size: number;
 }
 
 export interface AssertionDef {

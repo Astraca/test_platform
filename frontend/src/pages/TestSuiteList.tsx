@@ -18,7 +18,7 @@ export function TestSuiteList() {
 
   const load = () => {
     Promise.all([listTestSuites(pid), listTestCases(pid)])
-      .then(([s, c]) => { setData(s); setCases(c); })
+      .then(([s, c]) => { setData(s); setCases(c.items); })
       .catch((e) => setError(e.message));
   };
   useEffect(load, [pid]);

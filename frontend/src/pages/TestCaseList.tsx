@@ -1,31 +1,147 @@
-import { useEffect, useState } from "react";
-import { useParams, Link } from "react-router-dom";
-import { Table, Button, Select, Space, Popconfirm, Input, message } from "antd";
-import { PlusOutlined } from "@ant-design/icons";
-import { listTestCases, createTestCase, deleteTestCase, approveTestCase, disableTestCase } from "../api/testCases";
-import { listEndpoints } from "../api/endpoints";
-import type { TestCase, Endpoint } from "../types/models";
-import { StatusBadge, Loading, ErrorBlock, Empty } from "../components";
-import { sourceLabel, caseTypeLabel } from "../utils/labels";
+import { useEffect, useState, useCallback } from "react";
+import { useParams } from "react-router-dom";
+import {
+  Table,
+  Button,
+  Select,
+  Space,
+  Popconfirm,
+  Input,
+  Dropdown,
+  Drawer,
+  Tag,
+  message,
+  Descriptions,
+} from "antd";
+import {
+  PlusOutlined,
+  EyeOutlined,
+  EditOutlined,
+  ThunderboltOutlined,
+  MoreOutlined,
+  DeleteOutlined,
+  CheckOutlined,
+  RollbackOutlined,
+  StopOutlined,
+  PlayCircleOutlined,
+  CopyOutlined,
+} from "@ant-design/icons";
+import type { MenuProps } from "antd";
+import {
+  listTestCases,
+  createTestCase,
+  deleteTestCase,
+  approveTestCase,
+  returnTestCaseToDraft,
+  disableTestCase,
+  enableTestCase,
+  duplicateTestCase,
+  runTestCase,
+} from "../api/testCases";
+import type { TestCase } from "../types/models";
+import {
+  StatusCodeTag,
+  SourceCodeTag,
+  CaseTypeCodeTag,
+  ErrorBlock,
+  Empty,
+} from "../components";
+import { caseTypeLabel, formatDateTime } from "../utils/labels";
+
+const STATUSES = ["draft", "pending_review", "approved", "disabled"];
+const SOURCES = ["manual", "ai_generated", "imported", "testpack"];
+const CASE_TYPES = ["api", "flow", "auth", "file_upload", "boundary", "negative", "performance_basic", "e2e"];
+const PRIORITIES = ["P0", "P1", "P2", "P3"];
+
+const METHOD_COLORS: Record<string, string> = {
+  GET: "#059669",
+  POST: "#3b82f6",
+  PUT: "#d97706",
+  PATCH: "#8b5cf6",
+  DELETE: "#ef4444",
+};
+
+function methodTag(method: string) {
+  const c = METHOD_COLORS[method] || "#6b7280";
+  return (
+    <code
+      style={{
+        background: c,
+        color: "#fff",
+        padding: "1px 7px",
+        borderRadius: 4,
+        fontWeight: 700,
+        fontSize: 11,
+        marginRight: 4,
+      }}
+    >
+      {method}
+    </code>
+  );
+}
 
 export function TestCaseList() {
   const { projectId } = useParams<{ projectId: string }>();
   const pid = Number(projectId);
-  const [data, setData] = useState<TestCase[] | null>(null);
-  const [eps, setEps] = useState<Endpoint[]>([]);
+
+  const [data, setData] = useState<TestCase[]>([]);
+  const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState({ status: "", source: "", case_type: "" });
+  const [loading, setLoading] = useState(true);
+  const [actionLoading, setActionLoading] = useState(false);
+
+  // Filters
+  const [filter, setFilter] = useState({
+    keyword: "",
+    status: "",
+    source: "",
+    case_type: "",
+    priority: "",
+  });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  // New case
   const [newName, setNewName] = useState("");
 
-  const load = () => {
-    const params: Record<string, string> = {};
+  // Detail drawer
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailCase, setDetailCase] = useState<TestCase | null>(null);
+
+  // ── Data loading ──────────────────────────────────────────────────────
+
+  const load = useCallback(() => {
+    setLoading(true);
+    const params: Record<string, string> = {
+      page: String(page),
+      page_size: String(pageSize),
+    };
+    if (filter.keyword) params.keyword = filter.keyword;
     if (filter.status) params.status = filter.status;
     if (filter.source) params.source = filter.source;
     if (filter.case_type) params.case_type = filter.case_type;
-    Promise.all([listTestCases(pid, params), listEndpoints(pid)])
-      .then(([c, e]) => { setData(c); setEps(e); }).catch((e) => setError(e.message));
-  };
-  useEffect(load, [pid, filter]);
+    if (filter.priority) params.priority = filter.priority;
+
+    listTestCases(pid, params)
+      .then((res) => {
+        setData(res.items);
+        setTotal(res.total);
+        setError(null);
+      })
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [pid, filter, page, pageSize]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [filter]);
+
+  // ── Actions ───────────────────────────────────────────────────────────
 
   const handleCreate = async () => {
     if (!newName.trim()) {
@@ -33,7 +149,9 @@ export function TestCaseList() {
       return;
     }
     await createTestCase(pid, {
-      name: newName.trim(), case_type: "api", source: "manual",
+      name: newName.trim(),
+      case_type: "api",
+      source: "manual",
       steps: [{ step_order: 1, name: "步骤 1", method: "GET", path: "/" }],
     });
     setNewName("");
@@ -41,61 +159,465 @@ export function TestCaseList() {
     load();
   };
 
-  const getEp = (id: number | null) => {
-    const ep = eps.find((e) => e.id === id);
-    return ep ? <code>{ep.method} {ep.path}</code> : "-";
+  const handleApprove = async (id: number) => {
+    await approveTestCase(id);
+    message.success("用例已审核通过");
+    load();
   };
 
+  const handleReturnToDraft = async (id: number) => {
+    await returnTestCaseToDraft(id);
+    message.success("已退回草稿");
+    load();
+  };
+
+  const handleDisable = async (id: number) => {
+    await disableTestCase(id);
+    message.success("用例已禁用");
+    load();
+  };
+
+  const handleEnable = async (id: number) => {
+    await enableTestCase(id);
+    message.success("用例已启用（草稿状态）");
+    load();
+  };
+
+  const handleDuplicate = async (id: number) => {
+    await duplicateTestCase(id);
+    message.success("用例已复制");
+    load();
+  };
+
+  const handleRun = async (tc: TestCase) => {
+    if (tc.status === "disabled") {
+      message.error("禁用的用例不可执行");
+      return;
+    }
+    if (tc.status === "draft" || tc.status === "pending_review") {
+      message.warning("当前用例尚未审核，建议审核后执行");
+    }
+    setActionLoading(true);
+    try {
+      await runTestCase(tc.id);
+      message.success(`用例 "${tc.name}" 执行完成`);
+    } catch (e) {
+      message.error(`执行失败：${(e as Error).message}`);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    await deleteTestCase(id);
+    message.success("用例已删除");
+    load();
+  };
+
+  const openDetail = (tc: TestCase) => {
+    setDetailCase(tc);
+    setDetailOpen(true);
+  };
+
+  // ── Render helpers ────────────────────────────────────────────────────
+
+  const renderEndpoint = (tc: TestCase) => {
+    if (tc.endpoint_method && tc.endpoint_path) {
+      return (
+        <span>
+          {methodTag(tc.endpoint_method)}
+          <code style={{ fontSize: 13 }}>{tc.endpoint_path}</code>
+        </span>
+      );
+    }
+    if (tc.case_type === "flow") {
+      return <span style={{ color: "#5277D6" }}>多接口流程</span>;
+    }
+    return <span style={{ color: "#9a94ad" }}>-</span>;
+  };
+
+  const renderActions = (tc: TestCase) => {
+    const items: MenuProps["items"] = [];
+
+    // Approve: draft or pending_review
+    if (tc.status === "draft" || tc.status === "pending_review") {
+      items.push({
+        key: "approve",
+        icon: <CheckOutlined />,
+        label: "审核通过",
+        onClick: () => handleApprove(tc.id),
+      });
+    }
+
+    // Return to draft: pending_review only
+    if (tc.status === "pending_review") {
+      items.push({
+        key: "return",
+        icon: <RollbackOutlined />,
+        label: "退回草稿",
+        onClick: () => handleReturnToDraft(tc.id),
+      });
+    }
+
+    // Disable: approved only
+    if (tc.status === "approved") {
+      items.push({
+        key: "disable",
+        icon: <StopOutlined />,
+        label: "禁用",
+        onClick: () => handleDisable(tc.id),
+      });
+    }
+
+    // Enable: disabled only
+    if (tc.status === "disabled") {
+      items.push({
+        key: "enable",
+        icon: <PlayCircleOutlined />,
+        label: "启用",
+        onClick: () => handleEnable(tc.id),
+      });
+    }
+
+    // Duplicate: all
+    items.push({
+      key: "duplicate",
+      icon: <CopyOutlined />,
+      label: "复制",
+      onClick: () => handleDuplicate(tc.id),
+    });
+
+    // Delete: all (with extra confirm for approved)
+    const deleteConfirm = tc.status === "approved"
+      ? "此用例已审核通过且可能有执行记录，确定删除？"
+      : "删除后不可恢复，确定删除？";
+    items.push({ type: "divider" });
+    items.push({
+      key: "delete",
+      icon: <DeleteOutlined />,
+      label: (
+        <Popconfirm
+          title={deleteConfirm}
+          onConfirm={() => handleDelete(tc.id)}
+          okText="确定删除"
+          cancelText="取消"
+        >
+          <span>删除</span>
+        </Popconfirm>
+      ),
+      danger: true,
+    });
+
+    return (
+      <Space size="small">
+        <Button
+          size="small"
+          icon={<EyeOutlined />}
+          onClick={() => openDetail(tc)}
+          title="查看"
+        />
+        <Button size="small" icon={<EditOutlined />} title="编辑" />
+        <Button
+          size="small"
+          icon={<ThunderboltOutlined />}
+          onClick={() => handleRun(tc)}
+          loading={actionLoading}
+          title="执行"
+        />
+        <Dropdown menu={{ items }} trigger={["click"]}>
+          <Button size="small" icon={<MoreOutlined />} />
+        </Dropdown>
+      </Space>
+    );
+  };
+
+  // ── Priority tag ──────────────────────────────────────────────────────
+
+  const priorityTag = (p: string) => {
+    const map: Record<string, { bg: string; c: string }> = {
+      P0: { bg: "#FEF0F1", c: "#E76F7A" },
+      P1: { bg: "#FFF4DE", c: "#D97706" },
+      P2: { bg: "#EAF1FF", c: "#5277D6" },
+      P3: { bg: "#F1F1F4", c: "#8B8797" },
+    };
+    const s = map[p] || { bg: "#F1F1F4", c: "#8B8797" };
+    return (
+      <Tag style={{ background: s.bg, color: s.c, border: "none", fontWeight: 600, borderRadius: 6 }}>
+        {p}
+      </Tag>
+    );
+  };
+
+  // ── Render ────────────────────────────────────────────────────────────
+
   if (error) return <ErrorBlock message={error} onRetry={load} />;
-  if (!data) return <Loading />;
 
   return (
     <div>
+      {/* Header */}
       <div style={{ marginBottom: 24, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
           <h1 className="page-title">测试用例</h1>
-          <p className="page-subtitle">管理接口测试用例和流程测试用例。AI 生成的用例默认为"待审核"状态。</p>
+          <p className="page-subtitle">
+            管理接口测试用例和流程测试用例。AI 生成的用例默认为"待审核"状态。
+          </p>
         </div>
       </div>
 
+      {/* Toolbar */}
       <div className="soft-toolbar" style={{ marginBottom: 20 }}>
         <Space wrap>
-          <Input allowClear placeholder="用例名称" value={newName}
-            onChange={(e) => setNewName(e.target.value)} onPressEnter={handleCreate}
-            style={{ width: 240 }} />
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>新建用例</Button>
-          <Select placeholder="全部状态" allowClear style={{ width: 130 }} value={filter.status || undefined}
+          <Input
+            allowClear
+            placeholder="搜索用例名称或描述…"
+            value={filter.keyword}
+            onChange={(e) => setFilter({ ...filter, keyword: e.target.value })}
+            style={{ width: 220 }}
+          />
+          <Select
+            placeholder="全部状态"
+            allowClear
+            style={{ width: 120 }}
+            value={filter.status || undefined}
             onChange={(v) => setFilter({ ...filter, status: v || "" })}
-            options={["draft","pending_review","approved","disabled"].map((s) => ({ value: s, label: s }))} />
-          <Select placeholder="全部来源" allowClear style={{ width: 130 }} value={filter.source || undefined}
+            options={STATUSES.map((s) => ({ value: s, label: <StatusCodeTag status={s} /> }))}
+          />
+          <Select
+            placeholder="全部来源"
+            allowClear
+            style={{ width: 120 }}
+            value={filter.source || undefined}
             onChange={(v) => setFilter({ ...filter, source: v || "" })}
-            options={["manual","ai_generated","imported","testpack"].map((s) => ({ value: s, label: sourceLabel(s) }))} />
+            options={SOURCES.map((s) => ({ value: s, label: <SourceCodeTag source={s} /> }))}
+          />
+          <Select
+            placeholder="全部类型"
+            allowClear
+            style={{ width: 130 }}
+            value={filter.case_type || undefined}
+            onChange={(v) => setFilter({ ...filter, case_type: v || "" })}
+            options={CASE_TYPES.map((t) => ({ value: t, label: caseTypeLabel(t) }))}
+          />
+          <Select
+            placeholder="全部优先级"
+            allowClear
+            style={{ width: 120 }}
+            value={filter.priority || undefined}
+            onChange={(v) => setFilter({ ...filter, priority: v || "" })}
+            options={PRIORITIES.map((p) => ({ value: p, label: p }))}
+          />
+          <Input
+            allowClear
+            placeholder="用例名称"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onPressEnter={handleCreate}
+            style={{ width: 200 }}
+          />
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>
+            新建用例
+          </Button>
         </Space>
       </div>
 
-      {data.length === 0 ? <Empty message="暂无用例" /> : (
+      {/* Table */}
+      {!loading && data.length === 0 ? (
+        <Empty message="暂无用例" />
+      ) : (
         <div className="soft-card" style={{ padding: 0 }}>
-          <Table<TestCase> dataSource={data} rowKey="id" pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10, 15], showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条测试用例` }}
+          <Table<TestCase>
+            dataSource={data}
+            rowKey="id"
+            loading={loading}
+            pagination={{
+              current: page,
+              pageSize: pageSize,
+              total: total,
+              showSizeChanger: true,
+              pageSizeOptions: [5, 10, 15, 20],
+              showTotal: (t: number) => `共 ${t} 条测试用例`,
+              onChange: (p, ps) => {
+                setPage(p);
+                setPageSize(ps);
+              },
+            }}
             columns={[
-              { title: "名称", dataIndex: "name", render: (v, r) => <Link to={`test-cases/${r.id}`} style={{ fontWeight: 600, color: "#6F5ED6" }}>{v}</Link> },
-              { title: "状态", dataIndex: "status", width: 110, render: (v: string) => <StatusBadge status={v} /> },
-              { title: "来源", dataIndex: "source", width: 90, render: (v: string) => sourceLabel(v) },
-              { title: "类型", dataIndex: "case_type", width: 90, render: (v: string) => caseTypeLabel(v) },
-              { title: "接口", width: 160, render: (_, r) => getEp(r.endpoint_id) },
-              { title: "步骤", dataIndex: "steps", width: 60, render: (v: unknown[]) => v?.length ?? 0 },
-              { title: "操作", width: 180, render: (_, r) => (
-                <Space size="small">
-                  {r.status === "pending_review" && <Button size="small" onClick={() => approveTestCase(r.id).then(load)}>审核</Button>}
-                  {r.status === "approved" && <Button size="small" onClick={() => disableTestCase(r.id).then(load)}>禁用</Button>}
-                  <Popconfirm title="确定删除？" onConfirm={() => deleteTestCase(r.id).then(load)}>
-                    <Button danger size="small">删除</Button>
-                  </Popconfirm>
-                </Space>
-              )},
+              {
+                title: "名称",
+                dataIndex: "name",
+                render: (v: string, r: TestCase) => (
+                  <a
+                    onClick={() => openDetail(r)}
+                    style={{ fontWeight: 600, color: "#6F5ED6", cursor: "pointer" }}
+                  >
+                    {v}
+                  </a>
+                ),
+              },
+              {
+                title: "状态",
+                dataIndex: "status",
+                width: 100,
+                render: (v: string) => <StatusCodeTag status={v} />,
+              },
+              {
+                title: "来源",
+                dataIndex: "source",
+                width: 90,
+                render: (v: string) => <SourceCodeTag source={v} />,
+              },
+              {
+                title: "类型",
+                dataIndex: "case_type",
+                width: 95,
+                render: (v: string) => <CaseTypeCodeTag caseType={v} />,
+              },
+              {
+                title: "关联接口",
+                width: 200,
+                render: (_: unknown, r: TestCase) => renderEndpoint(r),
+              },
+              {
+                title: "优先级",
+                dataIndex: "priority",
+                width: 70,
+                render: (v: string) => priorityTag(v),
+              },
+              {
+                title: "步骤",
+                dataIndex: "step_count",
+                width: 60,
+                align: "center",
+                render: (v: number) => (
+                  <span style={{ fontWeight: 500, color: "#6D6780" }}>{v}</span>
+                ),
+              },
+              {
+                title: "创建时间",
+                dataIndex: "created_at",
+                width: 160,
+                sorter: (a: TestCase, b: TestCase) =>
+                  a.created_at.localeCompare(b.created_at),
+                defaultSortOrder: "descend",
+                render: (v: string) => (
+                  <code style={{ fontSize: 12, whiteSpace: "nowrap" }}>
+                    {formatDateTime(v)}
+                  </code>
+                ),
+              },
+              {
+                title: "操作",
+                width: 180,
+                render: (_: unknown, r: TestCase) => renderActions(r),
+              },
             ]}
           />
         </div>
       )}
+
+      {/* Detail Drawer */}
+      <Drawer
+        title="用例详情"
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        width={680}
+        destroyOnClose
+      >
+        {detailCase && (
+          <div>
+            <Descriptions column={2} size="small" bordered style={{ marginBottom: 24 }}>
+              <Descriptions.Item label="名称">{detailCase.name}</Descriptions.Item>
+              <Descriptions.Item label="状态">
+                <StatusCodeTag status={detailCase.status} />
+              </Descriptions.Item>
+              <Descriptions.Item label="来源">
+                <SourceCodeTag source={detailCase.source} />
+              </Descriptions.Item>
+              <Descriptions.Item label="类型">
+                <CaseTypeCodeTag caseType={detailCase.case_type} />
+              </Descriptions.Item>
+              <Descriptions.Item label="优先级">
+                {priorityTag(detailCase.priority)}
+              </Descriptions.Item>
+              <Descriptions.Item label="关联接口">
+                {detailCase.endpoint_method && detailCase.endpoint_path
+                  ? <span>{methodTag(detailCase.endpoint_method)}<code>{detailCase.endpoint_path}</code></span>
+                  : "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label="描述" span={2}>
+                {detailCase.description || "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label="标签" span={2}>
+                {detailCase.tags?.length
+                  ? detailCase.tags.map((t) => <Tag key={t}>{t}</Tag>)
+                  : "-"}
+              </Descriptions.Item>
+              <Descriptions.Item label="创建时间">
+                {formatDateTime(detailCase.created_at)}
+              </Descriptions.Item>
+              <Descriptions.Item label="更新时间">
+                {formatDateTime(detailCase.updated_at)}
+              </Descriptions.Item>
+            </Descriptions>
+
+            <h3 style={{ fontSize: 16, fontWeight: 600, color: "#2f2b3f", marginBottom: 12 }}>
+              测试步骤（{detailCase.step_count}）
+            </h3>
+            {detailCase.steps.map((step, idx) => (
+              <div
+                key={step.id || idx}
+                style={{
+                  background: "#faf8ff",
+                  border: "1px solid #ebe7ff",
+                  borderRadius: 12,
+                  padding: 14,
+                  marginBottom: 10,
+                }}
+              >
+                <div style={{ marginBottom: 8, fontWeight: 600, color: "#2f2b3f" }}>
+                  步骤 {step.step_order}：{step.name}
+                </div>
+                <Space size="middle" wrap>
+                  <span>
+                    {methodTag(step.method)}
+                    <code>{step.path}</code>
+                  </span>
+                  {step.timeout_seconds && (
+                    <span style={{ color: "#9a94ad", fontSize: 12 }}>
+                      超时 {step.timeout_seconds}s
+                    </span>
+                  )}
+                  {step.continue_on_failure && (
+                    <Tag color="warning" style={{ fontSize: 11 }}>失败继续</Tag>
+                  )}
+                </Space>
+                {step.assertions.length > 0 && (
+                  <div style={{ marginTop: 8 }}>
+                    <span style={{ fontSize: 12, color: "#6D6780", fontWeight: 500 }}>断言：</span>
+                    {step.assertions.map((a, i) => (
+                      <Tag key={i} color="purple" style={{ fontSize: 11, marginTop: 4 }}>
+                        {a.type}
+                        {a.operator ? ` ${a.operator}` : ""}
+                        {a.expected !== undefined ? ` ${JSON.stringify(a.expected)}` : ""}
+                      </Tag>
+                    ))}
+                  </div>
+                )}
+                {step.extractors.length > 0 && (
+                  <div style={{ marginTop: 8 }}>
+                    <span style={{ fontSize: 12, color: "#6D6780", fontWeight: 500 }}>提取器：</span>
+                    {step.extractors.map((e, i) => (
+                      <Tag key={i} color="blue" style={{ fontSize: 11, marginTop: 4 }}>
+                        {e.name} ← {e.source}:{e.path}
+                      </Tag>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Drawer>
     </div>
   );
 }

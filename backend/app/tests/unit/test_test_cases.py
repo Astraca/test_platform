@@ -49,7 +49,7 @@ def test_test_case_crud_review_disable_and_duplicate(client: TestClient) -> None
 
     list_response = client.get(f"/api/projects/{project_id}/test-cases?status=pending_review")
     assert list_response.status_code == 200
-    assert len(list_response.json()) == 1
+    assert len(list_response.json()["items"]) == 1
 
     update_response = client.put(
         f"/api/test-cases/{test_case['id']}",
@@ -81,7 +81,7 @@ def test_test_case_crud_review_disable_and_duplicate(client: TestClient) -> None
     duplicate_response = client.post(f"/api/test-cases/{test_case['id']}/duplicate")
     assert duplicate_response.status_code == 200
     duplicated = duplicate_response.json()
-    assert duplicated["name"] == "List items updated Copy"
+    assert duplicated["name"] == "List items updated 副本"
     assert duplicated["status"] == "draft"
     assert len(duplicated["steps"]) == 1
 

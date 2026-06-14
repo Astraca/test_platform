@@ -1084,6 +1084,77 @@ npm run build          # ✓ built
 2. 从复杂 OpenAPI schema 反解析时可能丢失 `$ref`、`allOf` 等高级结构（保留原始 JSON，不崩溃）。
 3. 未增加前端单元测试（项目当前无前端测试框架配置）。
 
+### 2026-06-14：完善测试用例列表与状态操作能力
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 完善测试用例列表页，统一样式标签，增强操作能力 |
+| 状态 | DONE |
+| 变更类型 | feature / refactor |
+| 相关模块 | Backend / TestCase / Frontend |
+| 完成人 | Codex |
+| 关联分支 | main |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 后端 TestCase ORM 模型新增 `step_count`、`endpoint_method`、`endpoint_path` 计算属性。
+2. 后端 `TestCaseRead` schema 新增 `endpoint_method`、`endpoint_path`、`step_count` 字段。
+3. 后端新增 `TestCaseListResponse` 分页响应 schema（items/total/page/page_size）。
+4. 后端 `list_test_cases` 服务层重构：支持 `keyword` 模糊搜索、`priority` 筛选、`page`/`page_size` 分页，eager load `endpoint` 和 `steps`。
+5. 后端新增 `return_to_draft` 和 `enable_test_case` 服务函数。
+6. 后端 `duplicate_test_case` 复制后缀改为中文 ` 副本`，`source` 强制设为 `manual`。
+7. 后端新增路由：`POST /api/test-cases/{case_id}/return-to-draft`、`POST /api/test-cases/{case_id}/enable`。
+8. 前端新增 `StatusCodeTag`、`SourceCodeTag`、`CaseTypeCodeTag` 三个统一标签组件，颜色与设计规格一致。
+9. 前端 API client 新增 `returnTestCaseToDraft`、`enableTestCase`、`duplicateTestCase`、`runTestCase`。
+10. 前端类型新增 `TestCaseListResponse` 接口，`TestCase` 新增 `endpoint_method`、`endpoint_path`、`step_count`。
+11. 前端测试用例列表页全面重写：
+    - 表格列：名称（可点击查看详情）、状态、来源、类型、关联接口、优先级、步骤数、创建时间、操作。
+    - 筛选区：关键词搜索、状态/来源/类型/优先级下拉筛选。
+    - 操作：查看（Drawer 详情）、编辑、执行、更多（审核通过/退回草稿/禁用/启用/复制/删除）。
+    - 执行校验：draft/pending_review 提示审核后执行，disabled 禁止执行。
+    - 详情 Drawer：显示基本信息、步骤列表、断言、提取器。
+12. 修复关联文件因 API 响应格式变更导致的类型错误（TestSuiteList、test_ai、test_testpacks）。
+
+#### 功能变化
+
+1. 测试用例列表从简单列表升级为支持筛选、分页、多操作的完整管理页面。
+2. 状态/来源/类型从纯文本改为彩色标签，视觉识别度提升。
+3. 新增退回草稿、启用、复制、执行等操作能力。
+4. 列表 API 响应从数组改为分页对象，支持服务端分页。
+
+#### 影响范围
+
+1. `backend/app/models/test_case.py` — 新增计算属性。
+2. `backend/app/schemas/test_case.py` — 新增字段和分页响应 schema。
+3. `backend/app/services/test_case_service.py` — 重构 list，新增 return_to_draft/enable。
+4. `backend/app/api/routes_test_cases.py` — 新增路由和查询参数。
+5. `backend/app/tests/unit/test_test_cases.py` — 适配新响应格式和中文副本。
+6. `backend/app/tests/unit/test_ai.py` — 适配分页响应。
+7. `backend/app/tests/unit/test_testpacks.py` — 适配分页响应。
+8. `frontend/src/components/StatusCodeTag.tsx` — 新增。
+9. `frontend/src/components/SourceCodeTag.tsx` — 新增。
+10. `frontend/src/components/CaseTypeCodeTag.tsx` — 新增。
+11. `frontend/src/components/index.ts` — 导出新组件。
+12. `frontend/src/api/testCases.ts` — 新增 API 函数，更新返回类型。
+13. `frontend/src/types/models.ts` — 新增 TestCaseListResponse，更新 TestCase。
+14. `frontend/src/pages/TestCaseList.tsx` — 全面重写。
+15. `frontend/src/pages/TestSuiteList.tsx` — 适配新响应格式。
+16. `frontend/src/components/EndpointSchemaEditModal.tsx` — 移除未使用导入。
+
+#### 验证结果
+
+1. `uv run ruff check .`：通过。
+2. `uv run pytest`：184 passed。
+3. `npm run lint`：通过。
+4. `npm run build`：通过。
+
+#### 遗留问题
+
+1. 编辑 Modal 暂未实现（按钮已预留），后续任务补充完整的用例编辑表单。
+2. 详情 Drawer 中步骤的断言/提取器展示较简化，可进一步优化。
+3. 服务端分页后前端表格排序为当前页内排序（非服务端排序），后续可按需升级。
+
 ## 6. 设计决策记录
 
 ### 决策记录模板
