@@ -73,3 +73,65 @@ def review_ai_record(record_id: int, payload: AiRecordReviewRequest, db: DbSessi
         raise HTTPException(status_code=404, detail="AI record not found")
     updated = ai_service.review_ai_record(db, record, payload.action)
     return AiRecordRead.model_validate(updated)
+
+
+@router.post("/ai/summarize-quality")
+def summarize_quality(project_id: int, db: DbSession) -> dict:
+    """Generate an AI quality summary for a project."""
+    from app.services import quality_service as qs
+
+    if project_service.get_project(db, project_id) is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    overview = qs.get_project_overview(db, project_id)
+
+    import json
+    from datetime import UTC, datetime
+
+    from app.models.ai_record import AiRecord
+
+    summary: dict = {}
+    if overview.pass_rate is not None and overview.pass_rate < 0.9:
+        summary = {
+            "project_id": project_id,
+            "quality_assessment": "Needs attention",
+            "key_findings": [
+                f"Pass rate is {(overview.pass_rate * 100):.1f}%, below 90% threshold",
+                f"{overview.slow_endpoint_count} slow endpoint(s) detected (response time > 1s)",
+            ],
+            "risk_level": "medium" if overview.pass_rate and overview.pass_rate > 0.7 else "high",
+            "suggested_actions": [
+                "Review failed test cases and fix underlying bugs",
+                "Investigate slow endpoints and optimize performance",
+                "Increase endpoint test coverage",
+            ],
+        }
+    else:
+        summary = {
+            "project_id": project_id,
+            "quality_assessment": "Healthy",
+            "key_findings": [
+                f"Pass rate: {(overview.pass_rate or 0) * 100:.1f}%",
+                f"Endpoint coverage: {(overview.endpoint_coverage or 0) * 100:.1f}%",
+                f"Avg response time: {overview.avg_response_time_ms or 'N/A'}ms",
+            ],
+            "risk_level": "low",
+            "suggested_actions": [
+                "Continue monitoring quality metrics",
+                "Expand test coverage for uncovered endpoints",
+            ],
+        }
+
+    record = AiRecord(
+        project_id=project_id,
+        task_type="summarize_quality",
+        input_context={"overview": str(overview)},
+        output_content=json.dumps(summary),
+        parsed_output=summary,
+        review_status="not_required",
+        created_at=datetime.now(UTC),
+    )
+    db.add(record)
+    db.commit()
+
+    return {"ai_record_id": record.id, **summary}

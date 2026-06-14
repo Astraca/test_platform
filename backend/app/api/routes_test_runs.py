@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
 from app.schemas.test_run import TestResultRead, TestRunCreate, TestRunListRead, TestRunRead
-from app.services import environment_service, project_service, test_suite_service
+from app.services import environment_service, project_service, quality_service, test_suite_service
 from app.services.test_run_service import (
     assemble_test_cases,
     cancel_test_run,
@@ -120,3 +120,21 @@ def list_results(run_id: int, db: DbSession) -> list[TestResultRead]:
         raise HTTPException(status_code=404, detail="Test run not found")
     results = get_run_results(db, run_id)
     return [TestResultRead.model_validate(r) for r in results]
+
+
+@router.get("/test-runs/{run_id}/metrics")
+def get_run_metrics(run_id: int, db: DbSession) -> dict:
+    """Get quality metrics for a specific test run."""
+    run = get_test_run(db, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Test run not found")
+    quality_service.save_run_metrics(db, run.project_id, run_id)
+    return {
+        "run_id": run_id,
+        "pass_rate": run.passed_count / run.total_count if run.total_count > 0 else None,
+        "total": run.total_count,
+        "passed": run.passed_count,
+        "failed": run.failed_count,
+        "skipped": run.skipped_count,
+        "errors": run.error_count,
+    }

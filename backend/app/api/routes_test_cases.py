@@ -7,8 +7,14 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
 from app.schemas.test_case import TestCaseCreate, TestCaseRead, TestCaseUpdate
-from app.services import project_service, test_case_service
+from app.schemas.test_run import TestRunCreate, TestRunRead
+from app.services import environment_service, project_service, test_case_service
 from app.services.test_case_service import EndpointProjectMismatchError
+from app.services.test_run_service import (
+    assemble_test_cases,
+    create_test_run,
+    execute_test_run,
+)
 
 router = APIRouter(prefix="/api", tags=["test-cases"])
 DbSession = Annotated[Session, Depends(get_db_session)]
@@ -105,3 +111,45 @@ def duplicate_test_case(case_id: int, db: DbSession) -> TestCaseRead:
     if test_case is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test case not found")
     return test_case_service.duplicate_test_case(db, test_case)
+
+
+@router.post(
+    "/test-cases/{case_id}/run",
+    response_model=TestRunRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def run_test_case(case_id: int, db: DbSession) -> TestRunRead:
+    """Run a single test case immediately."""
+    test_case = test_case_service.get_test_case(db, case_id)
+    if test_case is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test case not found")
+
+    # Find default environment
+    envs = environment_service.list_environments(db, test_case.project_id)
+    environment = next((e for e in envs if e.is_default), envs[0] if envs else None)
+    if environment is None:
+        raise HTTPException(status_code=400, detail="No environment configured for this project")
+
+    run_payload = TestRunCreate(
+        name=f"Run: {test_case.name}",
+        trigger_type="manual",
+        run_variables={},
+        test_case_ids=[case_id],
+    )
+    run = create_test_run(db, test_case.project_id, run_payload, environment, None)
+
+    cases = assemble_test_cases(db, None, [case_id])
+    if not cases:
+        raise HTTPException(status_code=400, detail="Test case has no executable steps")
+
+    try:
+        run = await execute_test_run(db, run, environment, None, cases, {})
+    except Exception:
+        run.status = "error"
+        from datetime import UTC, datetime
+
+        run.finished_at = datetime.now(UTC)
+        db.commit()
+        db.refresh(run)
+
+    return run

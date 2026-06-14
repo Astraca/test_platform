@@ -68,6 +68,10 @@ class Project(Base):
         back_populates="project",
         cascade="all, delete-orphan",
     )
+    fixtures: Mapped[list["Fixture"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
 
 
 from app.models.ai_record import AiRecord  # noqa: E402
@@ -75,6 +79,7 @@ from app.models.api_spec import ApiSpec  # noqa: E402
 from app.models.code_scan import CodeScanRun  # noqa: E402
 from app.models.endpoint import Endpoint  # noqa: E402
 from app.models.environment import Environment  # noqa: E402
+from app.models.fixture import Fixture  # noqa: E402
 from app.models.quality_metric import QualityMetric  # noqa: E402
 from app.models.test_case import TestCase  # noqa: E402
 from app.models.test_run import TestRun  # noqa: E402

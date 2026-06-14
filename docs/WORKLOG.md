@@ -90,7 +90,10 @@ security    安全相关变更
 | Quality Dashboard | DONE | 已实现质量概览、趋势和指标计算                      |
 | Code Scan         | DONE | 已实现白名单命令扫描和结果持久化                     |
 | Test Pack Loader  | DONE | 已实现加载、校验、导入、应用到项目                      |
-| AI 辅助模块           | DONE | 已实现 mock AI、用例生成、失败摘要、审核流程              |
+| AI 辅助模块           | DONE | 已实现 mock AI、用例生成、失败摘要、审核、质量摘要              |
+| Fixture 模块        | DONE | 已实现测试数据 CRUD 管理                         |
+| Report 模块         | DONE | 已实现报告生成、查看和下载                          |
+| 快捷执行入口            | DONE | 已实现 TestCase/TestSuite 单次运行                |
 
 ## 4. 任务记录
 
@@ -869,6 +872,64 @@ npm --prefix frontend run build  # ✓ built in 96ms
 1. 引入 Ant Design 或 MUI 提升 UI 质量。
 2. 添加表单校验和完整的 TestCase/TestStep 编辑器。
 3. 添加 recharts 实现质量趋势折线图。
+
+---
+
+### 2026-06-14：补齐剩余开发任务（快捷执行、Fixture、Report、指标、AI 质量摘要）
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 补齐 SPEC 中缺失的 API 和剩余数据模型 |
+| 状态 | DONE |
+| 变更类型 | feature / test / docs |
+| 相关模块 | Backend / Fixture / Report / TestRun / AI |
+| 完成人 | Codex |
+| 关联分支 | main |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 新增 `POST /api/test-cases/{case_id}/run` 快捷执行单个用例。
+2. 新增 `POST /api/test-suites/{suite_id}/run` 快捷执行套件。
+3. 新增 `GET /api/test-runs/{run_id}/metrics` 运行指标查询，自动计算并持久化 QualityMetric。
+4. 新增 `POST /api/ai/summarize-quality` AI 质量摘要，按通过率分档生成建议。
+5. 新增 `Fixture` ORM 模型、Schema、Service、Routes（CRUD）。
+6. 新增 `Report` ORM 模型、Schema、Service、Routes（生成 + 列表 + 详情 + 下载）。
+7. 新增 Alembic 迁移 `0004_add_fixture_report`，创建 fixtures 和 reports 两张表。
+8. 更新 models/__init__.py、Project 模型（fixtures 关系）、conftest.py、main.py。
+9. 新增 15 个单元测试（Fixture 6 个、Report 5 个、Run Endpoints 4 个），全部通过。
+
+#### 功能变化
+
+1. 测试用例和套件页面可直接触发执行，无需手动创建 TestRun。
+2. 平台可管理测试数据（Fixture），支持文件/JSON/CSV 等类型。
+3. 平台可生成和下载测试运行报告。
+4. AI 可对项目整体质量做出分档评估和建议。
+5. 每次运行可查询独立的质量指标。
+
+#### 影响范围
+
+1. `backend/app/models/fixture.py`、`report.py` — 新增。
+2. `backend/app/schemas/fixture.py`、`report.py` — 新增。
+3. `backend/app/services/fixture_service.py`、`report_service.py` — 新增。
+4. `backend/app/api/routes_fixtures.py`、`routes_reports.py` — 新增。
+5. `backend/app/api/routes_test_cases.py`、`routes_test_suites.py`、`routes_test_runs.py`、`routes_ai.py` — 新增端点。
+6. `backend/app/models/__init__.py`、`project.py`、`main.py`、`tests/conftest.py` — 更新。
+7. `backend/alembic/versions/0004_add_fixture_report.py` — 新增迁移。
+8. `backend/app/tests/unit/test_fixtures.py`、`test_reports.py`、`test_run_endpoints.py` — 新增。
+
+#### 验证结果
+
+```bash
+cd backend && uv run ruff check .    # All checks passed!
+cd backend && uv run pytest           # 166 passed
+cd frontend && npm run lint           # 0 errors
+cd frontend && npm run build          # ✓ built
+```
+
+#### 遗留问题
+
+无。MVP 所有 SPEC 定义的 API 和数据模型已全部实现。
 
 ## 6. 设计决策记录
 
