@@ -265,6 +265,12 @@ body {
   background: #f5f2ff !important;
 }
 
+.ant-upload-drag-hover {
+  border-color: #7c3aed !important;
+  background: #ede9fe !important;
+  box-shadow: 0 0 0 4px rgba(155, 138, 232, 0.12);
+}
+
 .ant-upload-drag-icon {
   margin-bottom: 4px !important;
 }

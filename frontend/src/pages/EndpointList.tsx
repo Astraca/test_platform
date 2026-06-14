@@ -39,6 +39,14 @@ export function EndpointList() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [importing, setImporting] = useState(false);
 
+  // warn when switching language after content is loaded
+  const handleLangChange = (lang: OpenApiLang) => {
+    if (specContent.trim() && lang !== specLang) {
+      message.warning(`已切换为 ${lang.toUpperCase()} 模式，请确认内容格式正确`);
+    }
+    setSpecLang(lang);
+  };
+
   // edit modal
   const [editOpen, setEditOpen] = useState(false);
   const [editing, setEditing] = useState<Endpoint | null>(null);
@@ -101,7 +109,10 @@ export function EndpointList() {
   };
 
   const handleImport = async () => {
-    if (!specContent.trim()) { message.warning("请先加载 OpenAPI 内容"); return; }
+    if (!specContent.trim()) { message.warning("请先加载或粘贴 OpenAPI 内容"); return; }
+    // validate before import (no preview required)
+    const check = validateText(specContent, specLang);
+    if (!check.valid) { message.error(`内容校验失败：${check.error}`); return; }
     setImporting(true);
     try {
       const isJson = specLang === "json";
@@ -183,52 +194,54 @@ export function EndpointList() {
         onCancel={() => { setImportOpen(false); setPreview(null); }}
         footer={null} destroyOnClose width={960}>
 
-        {/* toolbar */}
-        <div style={{ display: "flex", gap: 12, marginBottom: 12, alignItems: "flex-start" }}>
-          {/* left: format badges + actions */}
-          <div style={{ flex: 3 }}>
-            <div style={{ marginBottom: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <code style={{ background: specLang === "json" ? "#fef3c7" : "#dcfce7", color: specLang === "json" ? "#92400e" : "#166534", padding: "3px 10px", borderRadius: 6, fontWeight: 600, fontSize: 13 }}>
-                {specLang.toUpperCase()}
-              </code>
-              {fileName && <code style={{ background: "#f0edff", color: "#6F5ED6", padding: "3px 10px", borderRadius: 6, fontSize: 13 }}>{fileName}</code>}
-              <Select value={specLang} onChange={(v) => setSpecLang(v)} size="small" style={{ width: 80 }}
-                options={[{ value: "json", label: "JSON" }, { value: "yaml", label: "YAML" }]} />
-            </div>
-            <Space wrap>
-              <Button size="small" icon={<FormatPainterOutlined />} onClick={handleFormat}>格式化</Button>
-              <Button size="small" icon={<ClearOutlined />}
-                onClick={() => { setSpecContent(""); setFileName(""); setPreview(null); }}>清空</Button>
-              <Button size="small" type="primary" icon={<EyeOutlined />} onClick={handlePreview} loading={previewLoading}>解析预览</Button>
-              {preview && (
-                <Button size="small" onClick={() => setPreview(null)}>返回编辑</Button>
-              )}
-            </Space>
-          </div>
+        {/* toolbar — single row */}
+        <div style={{ display: "flex", gap: 12, marginBottom: 12, alignItems: "center" }}>
+          <code style={{
+            background: specLang === "json" ? "#fef3c7" : "#dcfce7",
+            color: specLang === "json" ? "#92400e" : "#166534",
+            padding: "4px 12px", borderRadius: 8, fontWeight: 600, fontSize: 13, flexShrink: 0,
+          }}>
+            {specLang.toUpperCase()}
+          </code>
+          {fileName && (
+            <code style={{ background: "#f0edff", color: "#6F5ED6", padding: "4px 12px", borderRadius: 8, fontSize: 13, flexShrink: 0, maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              {fileName}
+            </code>
+          )}
+          <Select value={specLang} onChange={handleLangChange} size="small" style={{ width: 80, flexShrink: 0 }}
+            options={[{ value: "json", label: "JSON" }, { value: "yaml", label: "YAML" }]} />
+          <Button size="small" icon={<FormatPainterOutlined />} onClick={handleFormat}>格式化</Button>
+          <Button size="small" icon={<ClearOutlined />}
+            onClick={() => { setSpecContent(""); setFileName(""); setPreview(null); }}>清空</Button>
+          <Button size="small" icon={<EyeOutlined />} onClick={handlePreview} loading={previewLoading}>预览</Button>
+          {preview && <Button size="small" onClick={() => setPreview(null)}>编辑</Button>}
 
-          {/* right: compact upload dragger */}
-          <div style={{ flex: 1, minWidth: 180 }}>
-            <Upload.Dragger
-              accept=".json,.yaml,.yml"
-              showUploadList={false}
-              style={{ padding: "10px 8px" }}
-              beforeUpload={(file) => {
-                if (specContent.trim()) {
-                  Modal.confirm({
-                    title: "覆盖确认",
-                    content: `已有内容将被 ${file.name} 覆盖，是否继续？`,
-                    okText: "覆盖", cancelText: "取消",
-                    onOk: () => loadFileContent(file),
-                  });
-                } else {
-                  loadFileContent(file);
-                }
-                return false;
-              }}>
-              <UploadOutlined style={{ fontSize: 18, color: "#9B8AE8", opacity: 0.6 }} />
-              <p style={{ fontSize: 11, color: "#6D6780", margin: "4px 0 0" }}>拖曳或点击上传</p>
-            </Upload.Dragger>
-          </div>
+          {/* spacer */}
+          <div style={{ flex: 1 }} />
+
+          {/* compact upload dragger */}
+          <Upload.Dragger
+            accept=".json,.yaml,.yml"
+            showUploadList={false}
+            style={{ padding: "6px 14px", borderRadius: 14, width: 180, flexShrink: 0 }}
+            beforeUpload={(file) => {
+              if (specContent.trim()) {
+                Modal.confirm({
+                  title: "覆盖确认",
+                  content: `已有内容将被 ${file.name} 覆盖，是否继续？`,
+                  okText: "覆盖", cancelText: "取消",
+                  onOk: () => loadFileContent(file),
+                });
+              } else {
+                loadFileContent(file);
+              }
+              return false;
+            }}>
+            <Space size={4}>
+              <UploadOutlined style={{ fontSize: 16, color: "#9B8AE8", opacity: 0.6 }} />
+              <span style={{ fontSize: 12, color: "#6D6780", whiteSpace: "nowrap" }}>拖曳或点击上传</span>
+            </Space>
+          </Upload.Dragger>
         </div>
 
         {/* Monaco editor (hidden when previewing) */}
@@ -257,10 +270,10 @@ export function EndpointList() {
           <p className="muted" style={{ textAlign: "center", padding: 12 }}>上传文件或粘贴 OpenAPI 内容到编辑器中</p>
         )}
 
-        {/* Import button */}
-        <div style={{ display: "flex", justifyContent: "flex-end" }}>
+        {/* Import button — enabled when content exists */}
+        <div style={{ display: "flex", justifyContent: "flex-end", borderTop: "1px solid #ebe7ff", paddingTop: 12 }}>
           <Button type="primary" onClick={handleImport} loading={importing}
-            disabled={!preview}>
+            disabled={!specContent.trim()}>
             确认导入
           </Button>
         </div>
