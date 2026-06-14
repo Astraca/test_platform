@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
@@ -44,7 +44,11 @@ def download_template(filename: str):
         raise HTTPException(status_code=404, detail="Template not found")
     content = filepath.read_text(encoding="utf-8")
     content_type = "application/json" if filepath.suffix == ".json" else "text/yaml"
-    return PlainTextResponse(content=content, media_type=content_type)
+    return Response(
+        content=content,
+        media_type=content_type,
+        headers={"Content-Disposition": f"attachment; filename={filename}"},
+    )
 
 
 @router.post(
