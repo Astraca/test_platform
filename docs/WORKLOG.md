@@ -81,7 +81,7 @@ security    安全相关变更
 | 前端项目骨架            | DONE | 已初始化 Vite + React + TypeScript，并提供健康检查入口 |
 | Project 模块        | DONE | 已实现通用 Project CRUD API 与 overview 占位统计 |
 | Environment 模块    | DONE | 已实现 Environment CRUD、默认环境切换与认证配置脱敏 |
-| OpenAPI 导入        | TODO | 待开发                                     |
+| OpenAPI 导入        | DONE | 已支持 OpenAPI JSON/YAML 导入并生成 Endpoint |
 | TestCase 模块       | TODO | 待开发                                     |
 | TestSuite 模块      | TODO | 待开发                                     |
 | HTTP Runner       | TODO | 待开发                                     |
@@ -288,6 +288,76 @@ cd backend && uv run pytest
 
 ---
 
+### 2026-06-14：实现 OpenAPI 导入与 Endpoint 管理模块
+
+| 字段   | 内容                              |
+| ---- | ------------------------------- |
+| 任务名称 | 实现 OpenAPI 导入与 Endpoint 后端管理 API |
+| 状态   | DONE                            |
+| 变更类型 | feature / test / docs           |
+| 相关模块 | backend / ApiSpec / Endpoint / docs |
+| 完成人  | Codex                           |
+| 关联分支 | main                            |
+| 关联提交 | 本次提交后在最终回复说明                      |
+
+#### 完成内容
+
+1. 新增 SQLAlchemy `ApiSpec` 与 `Endpoint` ORM 模型。
+2. 新增 ApiSpec 与 Endpoint Pydantic schema。
+3. 新增 OpenAPI JSON/YAML 导入服务，解析 `paths` 并生成 Endpoint。
+4. 新增 ApiSpec 导入与列表 API。
+5. 新增 Endpoint 列表、详情、更新和手动创建 API。
+6. 新增 PyYAML 依赖，用于支持 OpenAPI YAML 导入。
+7. 新增 OpenAPI 导入、Endpoint 筛选、手动 Endpoint 管理和解析失败单元测试。
+
+#### 功能变化
+
+1. 平台可以把 OpenAPI 文档导入为接口资产。
+2. Endpoint 支持 method、path、tag、enabled 筛选。
+3. Endpoint 可手动创建和更新，支持禁用接口。
+
+#### 影响范围
+
+1. `backend/app/models/`。
+2. `backend/app/schemas/`。
+3. `backend/app/services/`。
+4. `backend/app/api/routes_api_specs.py`。
+5. `backend/app/api/routes_endpoints.py`。
+6. `backend/app/tests/`。
+7. `backend/pyproject.toml`。
+8. `backend/uv.lock`。
+9. `docs/WORKLOG.md`。
+
+#### 测试情况
+
+已运行：
+
+```bash
+cd backend && uv run ruff check .
+cd backend && uv run pytest
+```
+
+结果：
+
+```text
+后端 Ruff 通过。
+后端 pytest 通过：9 passed，存在 FastAPI/TestClient 依赖链 deprecation warning。
+```
+
+#### 遗留问题
+
+1. 尚未创建 Alembic migration，真实 PostgreSQL 初始化仍需补迁移。
+2. OpenAPI URL 拉取尚未实现，本次只支持提交 JSON/YAML 内容导入。
+3. OpenAPI 解析暂不展开 `$ref`，保留原始 request/response schema 快照。
+
+#### 后续动作
+
+1. 接入 Alembic 并生成已有 ORM 模型迁移。
+2. 开发 TestCase 与 TestSuite 管理模块。
+3. 后续补充从 URL 拉取 OpenAPI 文档能力。
+
+---
+
 ## 5. 功能变更记录
 
 ### 变更记录模板
@@ -383,6 +453,37 @@ cd backend && uv run pytest
 
 通过后端 Ruff 与 pytest 验证，覆盖 Project CRUD、重复名称冲突、Environment 默认环境切换、认证配置脱敏和缺失项目错误处理。
 
+### 2026-06-14：新增 OpenAPI 导入与 Endpoint 后端 API
+
+| 字段 | 内容 |
+|---|---|
+| 变更类型 | feature / test / docs |
+| 影响模块 | Backend / ApiSpec / Endpoint |
+| 变更原因 | MVP 需要导入接口文档并形成可维护的接口资产 |
+| 变更前行为 | 平台只能登记项目和环境，无法管理接口资产 |
+| 变更后行为 | 支持 OpenAPI JSON/YAML 导入、Endpoint 自动生成、筛选、详情、更新和手动创建 |
+| 是否影响数据库 | 是，新增 ORM 模型，未新增迁移文件 |
+| 是否影响 API | 是，新增 ApiSpec 与 Endpoint REST API |
+| 是否影响前端 | 否 |
+| 是否影响 Test Pack | 否 |
+| 是否需要迁移 | 是，后续需补 Alembic 迁移 |
+| 是否更新测试 | 是，新增后端 API 单元测试 |
+| 是否更新文档 | 是，更新 WORKLOG |
+
+#### 详细说明
+
+新增通用接口资产管理能力。OpenAPI 导入会保存 ApiSpec 记录、计算内容 hash，并从 `paths` 中提取标准 HTTP 方法生成 Endpoint。`request_schema` 保存参数和 requestBody 快照，`response_schema` 保存 responses 快照，`auth_required` 根据 OpenAPI security 字段推断。
+
+#### 风险
+
+1. 尚未接入 `$ref` 展开，复杂 schema 暂以原始结构保存。
+2. 尚未实现从 URL 拉取 OpenAPI 文档。
+3. 尚未接入 Alembic，真实数据库仍需迁移支持。
+
+#### 验证方式
+
+通过后端 Ruff 与 pytest 验证，覆盖 JSON/YAML 导入、Endpoint 生成、method/tag/enabled 筛选、手动 Endpoint 创建更新和无效 OpenAPI 错误处理。
+
 ## 6. 设计决策记录
 
 ### 决策记录模板
@@ -430,7 +531,7 @@ cd backend && uv run pytest
 | P0  | 初始化前端项目             | DONE | 无                          | React + TypeScript + Vite    |
 | P0  | 实现 Project 模块       | DONE | 后端项目骨架                     | 被测项目管理                       |
 | P0  | 实现 Environment 模块   | DONE | Project 模块                 | 测试环境管理                       |
-| P0  | 实现 OpenAPI 导入       | TODO | Project 模块                 | 接口资产导入                       |
+| P0  | 实现 OpenAPI 导入       | DONE | Project 模块                 | 接口资产导入                       |
 | P0  | 实现 TestCase 模块      | TODO | Endpoint 模块                | 测试用例管理                       |
 | P0  | 实现 HTTP Runner      | TODO | TestCase 模块                | 测试执行核心                       |
 | P1  | 实现质量看板              | TODO | TestRun/TestResult         | 质量指标展示                       |

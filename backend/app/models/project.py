@@ -36,6 +36,16 @@ class Project(Base):
         back_populates="project",
         cascade="all, delete-orphan",
     )
+    api_specs: Mapped[list["ApiSpec"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
+    endpoints: Mapped[list["Endpoint"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
 
 
+from app.models.api_spec import ApiSpec  # noqa: E402
+from app.models.endpoint import Endpoint  # noqa: E402
 from app.models.environment import Environment  # noqa: E402

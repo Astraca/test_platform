@@ -2,6 +2,8 @@
 
 from fastapi import FastAPI
 
+from app.api.routes_api_specs import router as api_specs_router
+from app.api.routes_endpoints import router as endpoints_router
 from app.api.routes_environments import router as environments_router
 from app.api.routes_health import router as health_router
 from app.api.routes_projects import router as projects_router
@@ -15,6 +17,8 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(projects_router)
     app.include_router(environments_router)
+    app.include_router(api_specs_router)
+    app.include_router(endpoints_router)
     return app
 
 
