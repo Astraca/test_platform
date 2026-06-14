@@ -78,7 +78,7 @@ security    安全相关变更
 | SPEC              | DONE | 已定义技术架构、数据模型、API、Runner、AI、Test Pack 规格 |
 | AGENTS.md         | DONE | 已定义 AI Coding Agent 开发规则                |
 | 后端项目骨架            | DONE | 已初始化 FastAPI + uv + Ruff + pytest，并提供 health check |
-| 前端项目骨架            | DONE | 已初始化 Vite + React + TypeScript，并提供健康检查入口 |
+| 前端完整页面            | DONE | 已实现 12 个功能页面 + 路由 + 统一 API client |
 | Project 模块        | DONE | 已实现通用 Project CRUD API 与 overview 占位统计 |
 | Environment 模块    | DONE | 已实现 Environment CRUD、默认环境切换与认证配置脱敏 |
 | OpenAPI 导入        | DONE | 已支持 OpenAPI JSON/YAML 导入并生成 Endpoint |
@@ -794,6 +794,81 @@ cd backend && uv run pytest         # 151 passed
 1. 开发前端页面：TestPack 管理、AI 审核、质量看板、代码扫描。
 2. 对接真实 AI provider。
 3. 集成 CI 触发和定时任务。
+
+---
+
+### 2026-06-14：实现前端完整页面（12 个功能页面 + 路由 + 样式）
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 前端测试平台完整页面开发 |
+| 状态 | DONE |
+| 变更类型 | feature / docs |
+| 相关模块 | Frontend / TypeScript / React Router |
+| 完成人 | Codex |
+| 关联分支 | main |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 定义全部后端模型的 TypeScript 类型（`types/models.ts`，22 个接口）。
+2. 实现统一 API client（`api/client.ts`），含 `ApiError`、GET/POST/PUT/DELETE。
+3. 实现 7 个 API 模块：projects、environments、endpoints、testCases、testSuites、testRuns、other（code-scan/testpack/ai）。
+4. 实现 Layout 组件：全局导航栏 + 项目级侧边栏（`ProjectLayout`）。
+5. 实现通用组件：`StatusBadge`、`Loading`、`Empty`、`ErrorBlock`。
+6. 实现 12 个功能页面：
+   - ProjectList（创建/删除项目）
+   - ProjectOverview（质量指标卡片）
+   - EnvironmentList（环境 CRUD）
+   - EndpointList（OpenAPI 导入 + method/tag 过滤器）
+   - TestCaseList（筛选 + 审核/禁用/删除）
+   - TestCaseDetail（步骤/断言/提取器展示 + endpoint 绑定）
+   - TestSuiteList（套件 CRUD + 添加用例）
+   - TestRunList（创建运行 + 状态展示）
+   - TestRunDetail（结果列表 + 断言结果 + 响应体）
+   - QualityDashboard（指标网格 + 趋势柱状图）
+   - CodeScanList（触发 Ruff/Pytest/Coverage 扫描）
+   - TestPackList（导入 + 应用到项目）
+   - AiRecordList（生成用例 + 审核 accept/reject）
+7. 实现 React Router 路由：全局路由 + 项目级嵌套路由（14 条路由）。
+8. 完整 CSS 样式：布局、表格、表单、卡片、状态色、趋势图。
+
+#### 功能变化
+
+1. 前端从单一健康检查页面升级为完整测试平台 SPA。
+2. 所有后端 API 均可通过前端界面操作。
+3. 所有页面均处理 loading/empty/error 状态。
+
+#### 影响范围
+
+1. `frontend/src/types/models.ts` — 新增。
+2. `frontend/src/api/client.ts` — 重写。
+3. `frontend/src/api/` — 新增 6 个模块文件。
+4. `frontend/src/components/` — 新增 6 个组件。
+5. `frontend/src/pages/` — 新增 12 个页面组件。
+6. `frontend/src/App.tsx` — 重写为 Router。
+7. `frontend/src/styles.css` — 重写。
+8. `frontend/package.json` — 新增 react-router-dom 依赖。
+
+#### 验证结果
+
+```bash
+npm --prefix frontend run lint   # 0 errors, 0 warnings
+npm --prefix frontend run build  # ✓ built in 96ms
+```
+
+#### 遗留问题
+
+1. 表单编辑功能为基础实现（prompt 方式），后续可升级为完整编辑器/Modal。
+2. 未引入图表库（recharts），质量趋势使用 CSS 柱状图。
+3. 未引入 UI 组件库（Ant Design/MUI），使用纯 CSS 样式。
+4. 未实现分页、搜索防抖等高级 UX。
+
+#### 后续任务
+
+1. 引入 Ant Design 或 MUI 提升 UI 质量。
+2. 添加表单校验和完整的 TestCase/TestStep 编辑器。
+3. 添加 recharts 实现质量趋势折线图。
 
 ## 6. 设计决策记录
 

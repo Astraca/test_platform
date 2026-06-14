@@ -1,54 +1,41 @@
-import { useEffect, useState } from "react";
-
-import { getHealth } from "./api/health";
-import type { HealthResponse } from "./types/health";
-
-type HealthState =
-  | { status: "loading" }
-  | { status: "ready"; data: HealthResponse }
-  | { status: "error"; message: string };
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Layout, ProjectLayout } from "./components";
+import { ProjectList } from "./pages/ProjectList";
+import { ProjectOverview } from "./pages/ProjectOverview";
+import { EnvironmentList } from "./pages/EnvironmentList";
+import { EndpointList } from "./pages/EndpointList";
+import { TestCaseList } from "./pages/TestCaseList";
+import { TestCaseDetail } from "./pages/TestCaseDetail";
+import { TestSuiteList } from "./pages/TestSuiteList";
+import { TestRunList, TestRunDetail } from "./pages/TestRunList";
+import { QualityDashboard } from "./pages/QualityDashboard";
+import { CodeScanList } from "./pages/CodeScanList";
+import { TestPackList } from "./pages/TestPackList";
+import { AiRecordList } from "./pages/AiRecordList";
 
 export function App() {
-  const [health, setHealth] = useState<HealthState>({ status: "loading" });
-
-  useEffect(() => {
-    let mounted = true;
-
-    getHealth()
-      .then((data) => {
-        if (mounted) {
-          setHealth({ status: "ready", data });
-        }
-      })
-      .catch((error: unknown) => {
-        if (mounted) {
-          const message = error instanceof Error ? error.message : "Unable to read service health";
-          setHealth({ status: "error", message });
-        }
-      });
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
   return (
-    <main className="app-shell">
-      <section className="workspace-header">
-        <p className="eyebrow">Generic API quality platform</p>
-        <h1>Quality Test Platform</h1>
-      </section>
-
-      <section className="status-panel" aria-live="polite">
-        <h2>Backend Health</h2>
-        {health.status === "loading" && <p className="muted">Checking service...</p>}
-        {health.status === "ready" && (
-          <p className="status-ok">
-            {health.data.service}: {health.data.status}
-          </p>
-        )}
-        {health.status === "error" && <p className="status-error">{health.message}</p>}
-      </section>
-    </main>
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<Navigate to="/projects" replace />} />
+          <Route path="/projects" element={<ProjectList />} />
+        </Route>
+        <Route element={<ProjectLayout />}>
+          <Route path="/projects/:projectId" element={<ProjectOverview />} />
+          <Route path="/projects/:projectId/environments" element={<EnvironmentList />} />
+          <Route path="/projects/:projectId/endpoints" element={<EndpointList />} />
+          <Route path="/projects/:projectId/test-cases" element={<TestCaseList />} />
+          <Route path="/projects/:projectId/test-cases/:caseId" element={<TestCaseDetail />} />
+          <Route path="/projects/:projectId/test-suites" element={<TestSuiteList />} />
+          <Route path="/projects/:projectId/test-runs" element={<TestRunList />} />
+          <Route path="/projects/:projectId/test-runs/:runId" element={<TestRunDetail />} />
+          <Route path="/projects/:projectId/quality" element={<QualityDashboard />} />
+          <Route path="/projects/:projectId/code-scans" element={<CodeScanList />} />
+          <Route path="/projects/:projectId/testpacks" element={<TestPackList />} />
+          <Route path="/projects/:projectId/ai" element={<AiRecordList />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   );
 }

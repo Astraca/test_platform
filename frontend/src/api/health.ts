@@ -1,6 +1,6 @@
-import { apiGet } from "./client";
+import { api } from "./client";
 import type { HealthResponse } from "../types/health";
 
 export function getHealth(): Promise<HealthResponse> {
-  return apiGet<HealthResponse>("/health");
+  return api.get<HealthResponse>("/health");
 }

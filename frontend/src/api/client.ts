@@ -1,13 +1,60 @@
-export async function apiGet<TResponse>(path: string): Promise<TResponse> {
-  const response = await fetch(path, {
+/** Unified API client with error handling. */
+
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function request<T>(path: string, options?: RequestInit): Promise<T> {
+  const url = `${BASE_URL}${path}`;
+  const res = await fetch(url, {
+    ...options,
     headers: {
-      Accept: "application/json"
-    }
+      "Content-Type": "application/json",
+      Accept: "application/json",
+      ...options?.headers,
+    },
   });
 
-  if (!response.ok) {
-    throw new Error(`Request failed with status ${response.status}`);
+  if (!res.ok) {
+    let detail = `Request failed with status ${res.status}`;
+    try {
+      const body = await res.json();
+      if (body.detail) detail = body.detail;
+    } catch {
+      // ignore parse errors
+    }
+    throw new ApiError(res.status, detail);
   }
 
-  return response.json() as Promise<TResponse>;
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
 }
+
+export const api = {
+  get<T>(path: string): Promise<T> {
+    return request<T>(path);
+  },
+  post<T>(path: string, body?: unknown): Promise<T> {
+    return request<T>(path, {
+      method: "POST",
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  },
+  put<T>(path: string, body?: unknown): Promise<T> {
+    return request<T>(path, {
+      method: "PUT",
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  },
+  delete(path: string): Promise<void> {
+    return request<void>(path, { method: "DELETE" });
+  },
+};
