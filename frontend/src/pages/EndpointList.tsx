@@ -208,7 +208,9 @@ export function EndpointList() {
               {fileName}
             </code>
           )}
-          <Select value={specLang} onChange={handleLangChange} size="small" style={{ width: 80, flexShrink: 0 }}
+          <Select value={specLang} onChange={handleLangChange} size="small"
+            disabled={!!fileName}
+            style={{ width: 80, flexShrink: 0 }}
             options={[{ value: "json", label: "JSON" }, { value: "yaml", label: "YAML" }]} />
           <Button size="small" icon={<FormatPainterOutlined />} onClick={handleFormat}>格式化</Button>
           <Button size="small" icon={<ClearOutlined />}
