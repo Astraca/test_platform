@@ -296,7 +296,7 @@ export function EndpointList() {
       {data.length === 0 ? <Empty message="暂无接口，请导入 OpenAPI 文档" /> : (
         <div className="soft-card" style={{ padding: 0 }}>
           <Table<Endpoint> dataSource={data} rowKey="id"
-            pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10, 15], showSizeChanger: true }}
+            pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10, 15], showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }}
             columns={[
               {
                 title: (() => {

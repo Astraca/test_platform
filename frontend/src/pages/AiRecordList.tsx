@@ -67,7 +67,7 @@ export function AiRecordList() {
 
       {data.length === 0 ? <Empty message="暂无 AI 记录" /> : (
         <div className="soft-card" style={{ padding: 0 }}>
-          <Table<AiRecord> dataSource={data} rowKey="id" pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10, 15], showSizeChanger: true }}
+          <Table<AiRecord> dataSource={data} rowKey="id" pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10, 15], showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }}
             columns={[
               { title: "任务", dataIndex: "task_type", width: 130, render: (v: string) => taskTypeLabel(v) },
               { title: "关联", width: 140, render: (_, r) => r.related_type ? `${r.related_type} #${r.related_id}` : "-" },

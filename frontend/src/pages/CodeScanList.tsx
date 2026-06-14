@@ -45,7 +45,7 @@ export function CodeScanList() {
       {data.length === 0 ? <Empty message="暂无扫描记录" /> : (
         <div style={{ background: "#fff", borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}>
           <Table<CodeScanRun>
-            dataSource={data} rowKey="id" pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10, 15], showSizeChanger: true }}
+            dataSource={data} rowKey="id" pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10, 15], showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }}
             columns={[
               { title: "类型", dataIndex: "scan_type", width: 100, render: (v: string) => scanTypeLabel(v) },
               { title: "状态", dataIndex: "status", width: 100, render: (v: string) => <StatusBadge status={v} /> },
