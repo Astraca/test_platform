@@ -1,112 +1,95 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { Button, Card, Tag, Select, Descriptions, Space } from "antd";
+import { ArrowLeftOutlined } from "@ant-design/icons";
 import { getTestCase, updateTestCase } from "../api/testCases";
 import { listEndpoints } from "../api/endpoints";
-import type { TestCase, Endpoint, TestStep, AssertionDef, ExtractorDef } from "../types/models";
+import type { TestCase, Endpoint } from "../types/models";
 import { StatusBadge, Loading, ErrorBlock } from "../components";
+import { sourceLabel } from "../utils/labels";
 
 export function TestCaseDetail() {
   const { projectId, caseId } = useParams<{ projectId: string; caseId: string }>();
+  const nav = useNavigate();
   const pid = Number(projectId);
   const cid = Number(caseId);
-  const nav = useNavigate();
   const [tc, setTc] = useState<TestCase | null>(null);
   const [eps, setEps] = useState<Endpoint[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
   const load = () => {
-    setLoading(true);
     Promise.all([getTestCase(cid), listEndpoints(pid)])
       .then(([c, e]) => { setTc(c); setEps(e); })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
+      .catch((e) => setError(e.message));
   };
   useEffect(load, [cid, pid]);
 
-  const handleSave = async (updates: Partial<TestCase>) => {
-    await updateTestCase(cid, updates);
+  const handleBindEp = async (epId: number | null) => {
+    await updateTestCase(cid, { endpoint_id: epId });
     load();
   };
 
-  if (loading) return <Loading />;
-  if (error) return <ErrorBlock message={error} />;
-  if (!tc) return <ErrorBlock message="Test case not found" />;
+  if (error) return <ErrorBlock message={error} onRetry={load} />;
+  if (!tc) return <Loading />;
 
   return (
     <div>
-      <button onClick={() => nav(`/projects/${pid}/test-cases`)}>← Back</button>
-      <h1>{tc.name}</h1>
-      <div className="form-row">
-        <label>Status: <StatusBadge status={tc.status} /></label>
-        <label>Source: {tc.source}</label>
-        <label>Priority: {tc.priority}</label>
-        <select value={tc.endpoint_id ?? ""} onChange={(e) => handleSave({ endpoint_id: e.target.value ? Number(e.target.value) : null })}>
-          <option value="">No endpoint</option>
-          {eps.map((ep) => <option key={ep.id} value={ep.id}>{ep.method} {ep.path}</option>)}
-        </select>
-      </div>
-      <p>{tc.description}</p>
-      <p>Tags: {(tc.tags ?? []).join(", ") || "none"}</p>
+      <Button icon={<ArrowLeftOutlined />} onClick={() => nav(`/projects/${pid}/test-cases`)} style={{ marginBottom: 16 }}>返回</Button>
+      <h1 style={{ fontSize: 24, fontWeight: 700, color: "#2e1065", margin: "0 0 16px" }}>{tc.name}</h1>
 
-      <h2>Steps ({tc.steps?.length ?? 0})</h2>
+      <Card style={{ marginBottom: 16, borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}>
+        <Space wrap size="middle">
+          <span>状态：<StatusBadge status={tc.status} /></span>
+          <span>来源：{sourceLabel(tc.source)}</span>
+          <span>优先级：<Tag>{tc.priority}</Tag></span>
+          <span>接口：
+            <Select
+              size="small"
+              style={{ width: 220 }}
+              value={tc.endpoint_id ?? undefined}
+              placeholder="绑定接口"
+              allowClear
+              onChange={(v) => handleBindEp(v ?? null)}
+              options={eps.map((ep) => ({ value: ep.id, label: `${ep.method} ${ep.path}` }))}
+            />
+          </span>
+        </Space>
+        {tc.description && <p style={{ marginTop: 12, color: "#7c3aed" }}>{tc.description}</p>}
+        <p style={{ marginTop: 8 }}>
+          {tc.tags?.map((t) => <Tag key={t} color="purple">{t}</Tag>)}
+        </p>
+      </Card>
+
+      <h2 style={{ fontSize: 18, fontWeight: 600, color: "#2e1065", marginBottom: 12 }}>步骤（{tc.steps?.length ?? 0}）</h2>
       {tc.steps?.map((step, i) => (
-        <StepCard key={step.id ?? i} step={step} index={i} />
+        <Card key={step.id ?? i} size="small" title={`步骤 ${i + 1}：${step.name}`}
+          style={{ marginBottom: 12, borderRadius: 12, boxShadow: "0 2px 12px rgba(124, 58, 237, 0.05)" }}>
+          <Descriptions column={2} size="small">
+            <Descriptions.Item label="方法"><code style={{ color: "#7c3aed", fontWeight: 600 }}>{step.method}</code></Descriptions.Item>
+            <Descriptions.Item label="路径"><code>{step.path}</code></Descriptions.Item>
+            {Object.keys(step.headers).length > 0 && <Descriptions.Item label="Headers" span={2}><pre>{JSON.stringify(step.headers, null, 2)}</pre></Descriptions.Item>}
+            {step.request_body && Object.keys(step.request_body).length > 0 && <Descriptions.Item label="Body" span={2}><pre>{JSON.stringify(step.request_body, null, 2)}</pre></Descriptions.Item>}
+          </Descriptions>
+          {step.assertions?.length > 0 && (
+            <div style={{ marginTop: 12 }}>
+              <strong style={{ fontSize: 13 }}>断言：</strong>
+              {step.assertions.map((a, j) => (
+                <Tag key={j} style={{ marginBottom: 4 }}>{a.type} {a.operator} {JSON.stringify(a.expected)}</Tag>
+              ))}
+            </div>
+          )}
+          {step.extractors?.length > 0 && (
+            <div style={{ marginTop: 8 }}>
+              <strong style={{ fontSize: 13 }}>提取器：</strong>
+              {step.extractors.map((e, j) => (
+                <Tag key={j} color="purple" style={{ marginBottom: 4 }}>{e.name} ← {e.source}:{e.path}</Tag>
+              ))}
+            </div>
+          )}
+          {step.continue_on_failure && <Tag color="warning">失败继续</Tag>}
+          {step.timeout_seconds && <Tag>超时 {step.timeout_seconds}s</Tag>}
+        </Card>
       ))}
-    </div>
-  );
-}
-
-function StepCard({ step, index }: { step: TestStep; index: number }) {
-  return (
-    <div className="card" style={{ marginBottom: 12, padding: 12, border: "1px solid #e5e7eb", borderRadius: 8 }}>
-      <h3>Step {index + 1}: {step.name}</h3>
-      <code>{step.method} {step.path}</code>
-      <div style={{ marginTop: 8 }}>
-        <strong>Headers:</strong> <pre style={{ fontSize: "0.75rem" }}>{JSON.stringify(step.headers, null, 2)}</pre>
-      </div>
-      {step.request_body && Object.keys(step.request_body).length > 0 && (
-        <div>
-          <strong>Body:</strong> <pre style={{ fontSize: "0.75rem" }}>{JSON.stringify(step.request_body, null, 2)}</pre>
-        </div>
-      )}
-      <AssertionList assertions={step.assertions} />
-      <ExtractorList extractors={step.extractors} />
-      {step.continue_on_failure && <p style={{ color: "#f59e0b" }}>⚠ Continues on failure</p>}
-      {step.timeout_seconds && <p>Timeout: {step.timeout_seconds}s</p>}
-    </div>
-  );
-}
-
-function AssertionList({ assertions }: { assertions: AssertionDef[] }) {
-  if (!assertions?.length) return null;
-  return (
-    <div>
-      <strong>Assertions:</strong>
-      <ul>
-        {assertions.map((a, i) => (
-          <li key={i} style={{ fontSize: "0.8rem" }}>
-            [{a.type}] {a.operator ?? ""} {JSON.stringify(a.expected)}{" "}
-            {a.path ? `@ ${a.path}` : ""}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function ExtractorList({ extractors }: { extractors: ExtractorDef[] }) {
-  if (!extractors?.length) return null;
-  return (
-    <div>
-      <strong>Extractors:</strong>
-      <ul>
-        {extractors.map((e, i) => (
-          <li key={i} style={{ fontSize: "0.8rem" }}>
-            {e.name} ← {e.source}:{e.path}
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

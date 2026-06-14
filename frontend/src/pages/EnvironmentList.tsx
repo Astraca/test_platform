@@ -1,20 +1,21 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { Table, Button, Input, Select, Space, Popconfirm, message, Card } from "antd";
+import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
 import { listEnvironments, createEnvironment, deleteEnvironment } from "../api/environments";
 import type { Environment } from "../types/models";
-import { Loading, ErrorBlock, Empty, StatusBadge } from "../components";
+import { StatusBadge, Loading, ErrorBlock, Empty } from "../components";
+import { authTypeLabel } from "../utils/labels";
 
 export function EnvironmentList() {
   const { projectId } = useParams<{ projectId: string }>();
   const pid = Number(projectId);
-  const [envs, setEnvs] = useState<Environment[]>([]);
+  const [data, setData] = useState<Environment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const [form, setForm] = useState({ name: "", base_url: "", auth_type: "none" });
 
   const load = () => {
-    setLoading(true);
-    listEnvironments(pid).then(setEnvs).catch((e) => setError(e.message)).finally(() => setLoading(false));
+    listEnvironments(pid).then(setData).catch((e) => setError(e.message));
   };
   useEffect(load, [pid]);
 
@@ -22,51 +23,65 @@ export function EnvironmentList() {
     if (!form.name || !form.base_url) return;
     await createEnvironment(pid, form);
     setForm({ name: "", base_url: "", auth_type: "none" });
+    message.success("环境已创建");
     load();
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm("Delete this environment?")) return;
     await deleteEnvironment(id);
+    message.success("环境已删除");
     load();
   };
 
-  if (loading) return <Loading />;
-  if (error) return <ErrorBlock message={error} />;
+  if (error) return <ErrorBlock message={error} onRetry={load} />;
+  if (!data) return <Loading />;
 
   return (
     <div>
-      <h1>Environments</h1>
-      <div className="form-row">
-        <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Name" />
-        <input value={form.base_url} onChange={(e) => setForm({ ...form, base_url: e.target.value })} placeholder="Base URL" />
-        <select value={form.auth_type} onChange={(e) => setForm({ ...form, auth_type: e.target.value })}>
-          <option value="none">No Auth</option>
-          <option value="bearer_token">Bearer Token</option>
-          <option value="api_key_header">API Key Header</option>
-          <option value="basic_auth">Basic Auth</option>
-        </select>
-        <button onClick={handleCreate}>Create</button>
+      <div style={{ marginBottom: 24 }}>
+        <h1 style={{ fontSize: 24, fontWeight: 700, color: "#2e1065", margin: "0 0 8px" }}>测试环境</h1>
+        <p style={{ color: "#7c3aed", margin: 0 }}>配置被测系统的基础地址和认证方式。敏感认证内容由后端脱敏保存和展示。</p>
       </div>
-      {envs.length === 0 ? (
-        <Empty message="No environments yet." />
-      ) : (
-        <table className="data-table">
-          <thead>
-            <tr><th>Name</th><th>Base URL</th><th>Auth</th><th>Default</th><th></th></tr>
-          </thead>
-          <tbody>
-            {envs.map((env) => (
-              <tr key={env.id}>
-                <td>{env.name}</td>
-                <td>{env.base_url}</td>
-                <td>{env.auth_type}</td>
-                <td>{env.is_default ? <StatusBadge status="passed" /> : ""}</td>
-                <td><button className="btn-danger" onClick={() => handleDelete(env.id)}>Delete</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+      <Card
+        title="新增环境"
+        style={{ marginBottom: 20, borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}
+      >
+        <Space wrap>
+          <Input placeholder="环境名称" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ width: 160 }} />
+          <Input placeholder="http://localhost:8000" value={form.base_url} onChange={(e) => setForm({ ...form, base_url: e.target.value })} style={{ width: 260 }} />
+          <Select value={form.auth_type} onChange={(v) => setForm({ ...form, auth_type: v })} style={{ width: 160 }} options={[
+            { value: "none", label: "无认证" },
+            { value: "bearer_token", label: "Bearer Token" },
+            { value: "api_key_header", label: "API Key" },
+            { value: "basic_auth", label: "Basic Auth" },
+          ]} />
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建环境</Button>
+        </Space>
+      </Card>
+
+      {data.length === 0 ? <Empty message="暂无测试环境" /> : (
+        <div style={{ background: "#fff", borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}>
+          <Table<Environment>
+            dataSource={data}
+            rowKey="id"
+            pagination={false}
+            columns={[
+              { title: "名称", dataIndex: "name", width: 160 },
+              { title: "Base URL", dataIndex: "base_url", render: (v: string) => <code>{v}</code> },
+              { title: "认证", dataIndex: "auth_type", width: 120, render: (v: string) => authTypeLabel(v) },
+              { title: "默认", width: 80, render: (_, r) => r.is_default ? <StatusBadge status="passed" /> : <span className="muted">否</span> },
+              {
+                title: "操作", width: 80,
+                render: (_, r) => (
+                  <Popconfirm title="确定删除？" onConfirm={() => handleDelete(r.id)}>
+                    <Button danger size="small" icon={<DeleteOutlined />} />
+                  </Popconfirm>
+                ),
+              },
+            ]}
+          />
+        </div>
       )}
     </div>
   );

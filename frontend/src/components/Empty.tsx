@@ -1,3 +1,5 @@
-export function Empty({ message = "No data" }: { message?: string }) {
-  return <p className="muted">{message}</p>;
+import { Empty as AntEmpty } from "antd";
+
+export function Empty({ message = "暂无数据" }: { message?: string }) {
+  return <AntEmpty description={message} style={{ padding: 48 }} />;
 }

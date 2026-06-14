@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { Table, Button, Space, Card, message } from "antd";
+import { ImportOutlined, PlaySquareOutlined } from "@ant-design/icons";
 import { listAvailableTestPacks, importTestPack, applyTestPack, listImportedTestPacks } from "../api/other";
 import type { TestPackInfo, TestPack } from "../types/models";
-import { Loading, ErrorBlock, Empty } from "../components";
+import { Empty, Loading, ErrorBlock } from "../components";
+import { formatDateTime } from "../utils/labels";
 
 export function TestPackList() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -24,55 +27,57 @@ export function TestPackList() {
 
   const handleImport = async (name: string) => {
     await importTestPack(name);
+    message.success(`已导入 ${name}`);
     load();
   };
 
   const handleApply = async (name: string) => {
     const result = await applyTestPack(pid, name);
-    setMsg(`Created ${result.cases} cases, ${result.suites} suites. ${result.warnings.length > 0 ? "Warnings: " + result.warnings.join("; ") : ""}`);
+    setMsg(`已创建 ${result.cases} 个用例、${result.suites} 个套件`);
+    message.success(`已应用 ${name}`);
     load();
   };
 
+  if (error) return <ErrorBlock message={error} onRetry={load} />;
   if (loading) return <Loading />;
-  if (error) return <ErrorBlock message={error} />;
 
   return (
     <div>
-      <h1>Test Packs</h1>
-      {msg && <p style={{ background: "#dbeafe", padding: 8, borderRadius: 4 }}>{msg}</p>}
+      <div style={{ marginBottom: 24 }}>
+        <h1 style={{ fontSize: 24, fontWeight: 700, color: "#2e1065", margin: "0 0 8px" }}>测试包</h1>
+        <p style={{ color: "#7c3aed", margin: 0 }}>测试包承载被测系统的业务差异。导入和应用不会修改平台核心模型。</p>
+      </div>
+      {msg && <p style={{ background: "#ede9fe", padding: "8px 16px", borderRadius: 8, color: "#5b21b6" }}>{msg}</p>}
 
-      <h2>Available on Disk</h2>
-      {available.length === 0 ? <Empty message="No test packs found." /> : (
-        <table className="data-table">
-          <thead><tr><th>Name</th><th>Version</th><th>Type</th><th></th></tr></thead>
-          <tbody>
-            {available.map((tp) => (
-              <tr key={tp.name}>
-                <td>{tp.name}</td><td>{tp.version}</td><td>{tp.target_type}</td>
-                <td>
-                  <button onClick={() => handleImport(tp.name)}>Import</button>
-                  <button onClick={() => handleApply(tp.name)} style={{ marginLeft: 4 }}>Apply</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <Card title="磁盘可用" style={{ marginBottom: 16, borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}>
+        {available.length === 0 ? <Empty message="未发现测试包" /> : (
+          <Table<TestPackInfo> dataSource={available} rowKey="name" pagination={false}
+            columns={[
+              { title: "名称", dataIndex: "name" },
+              { title: "版本", dataIndex: "version", width: 100 },
+              { title: "类型", dataIndex: "target_type", width: 160 },
+              { title: "操作", width: 220, render: (_, r) => (
+                <Space>
+                  <Button size="small" icon={<ImportOutlined />} onClick={() => handleImport(r.name)}>导入</Button>
+                  <Button size="small" icon={<PlaySquareOutlined />} onClick={() => handleApply(r.name)}>应用到项目</Button>
+                </Space>
+              )},
+            ]}
+          />
+        )}
+      </Card>
 
-      <h2>Imported</h2>
-      {imported.length === 0 ? <Empty message="None imported." /> : (
-        <table className="data-table">
-          <thead><tr><th>Name</th><th>Version</th><th>Imported At</th></tr></thead>
-          <tbody>
-            {imported.map((tp) => (
-              <tr key={tp.id}>
-                <td>{tp.name}</td><td>{tp.version}</td>
-                <td>{tp.imported_at ? new Date(tp.imported_at).toLocaleString() : "-"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <Card title="已导入" style={{ borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}>
+        {imported.length === 0 ? <Empty message="暂无" /> : (
+          <Table<TestPack> dataSource={imported} rowKey="id" pagination={false}
+            columns={[
+              { title: "名称", dataIndex: "name" },
+              { title: "版本", dataIndex: "version", width: 100 },
+              { title: "导入时间", dataIndex: "imported_at", width: 180, render: (v: string | null) => formatDateTime(v) },
+            ]}
+          />
+        )}
+      </Card>
     </div>
   );
 }

@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { Card, Row, Col, Progress } from "antd";
 import { getProjectOverview, getQualityTrend } from "../api/projects";
 import type { ProjectQualityOverview, QualityTrend } from "../types/models";
 import { Loading, ErrorBlock } from "../components";
+
+const pctVal = (v: number | null) => v !== null ? v * 100 : 0;
 
 export function QualityDashboard() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -10,68 +13,73 @@ export function QualityDashboard() {
   const [overview, setOverview] = useState<ProjectQualityOverview | null>(null);
   const [trend, setTrend] = useState<QualityTrend | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    setLoading(true);
+  const load = () => {
     Promise.all([getProjectOverview(pid), getQualityTrend(pid, 10)])
       .then(([o, t]) => { setOverview(o); setTrend(t); })
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [pid]);
+      .catch((e) => setError(e.message));
+  };
+  useEffect(load, [pid]);
 
-  if (loading) return <Loading />;
-  if (error) return <ErrorBlock message={error} />;
-  if (!overview) return <ErrorBlock message="No data" />;
+  if (error) return <ErrorBlock message={error} onRetry={load} />;
+  if (!overview) return <Loading />;
 
-  const pct = (v: number | null) => v !== null ? `${(v * 100).toFixed(1)}%` : "N/A";
+  const cardShadow = "0 8px 24px rgba(124, 58, 237, 0.06), 0 2px 6px rgba(0,0,0,0.02)";
 
   return (
     <div>
-      <h1>Quality Dashboard</h1>
-      <div className="metric-grid">
-        <MetricBox label="Pass Rate" value={pct(overview.pass_rate)} color="#22c55e" />
-        <MetricBox label="Fail Rate" value={pct(overview.fail_rate)} color="#ef4444" />
-        <MetricBox label="Assertion Pass" value={pct(overview.assertion_pass_rate)} color="#3b82f6" />
-        <MetricBox label="Coverage" value={pct(overview.endpoint_coverage)} color="#8b5cf6" />
-        <MetricBox label="Avg Response" value={overview.avg_response_time_ms !== null ? `${overview.avg_response_time_ms}ms` : "N/A"} color="#f59e0b" />
-        <MetricBox label="P95 Response" value={overview.p95_response_time_ms !== null ? `${overview.p95_response_time_ms}ms` : "N/A"} color="#f59e0b" />
-        <MetricBox label="Test Cases" value={String(overview.total_test_cases)} color="#6b7280" />
-        <MetricBox label="Slow Endpoints" value={String(overview.slow_endpoint_count)} color={overview.slow_endpoint_count > 0 ? "#ef4444" : "#22c55e"} />
+      <div style={{ marginBottom: 24 }}>
+        <h1 style={{ fontSize: 24, fontWeight: 700, color: "#2e1065", margin: "0 0 8px" }}>质量看板</h1>
+        <p style={{ color: "#7c3aed", margin: 0 }}>项目测试质量关键指标。通过率、覆盖率、响应时间和持续变化趋势。</p>
       </div>
 
-      {trend && trend.points.length > 0 && (
-        <div style={{ marginTop: 24 }}>
-          <h2>Trend</h2>
-          <div className="trend-bar">
-            {trend.points.map((p) => (
-              <div
-                key={p.run_id}
-                title={`${p.run_name}: ${pct(p.pass_rate)}`}
-                style={{
-                  display: "inline-block",
-                  width: `${100 / Math.max(trend.points.length, 1)}%`,
-                  height: 40,
-                  backgroundColor: p.pass_rate !== null && p.pass_rate >= 0.9 ? "#22c55e" : p.pass_rate !== null && p.pass_rate >= 0.5 ? "#f59e0b" : "#ef4444",
-                  border: "1px solid #fff",
-                }}
-              />
-            ))}
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.7rem", marginTop: 4 }}>
-            <span>Oldest</span><span>Newest</span>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+      <Row gutter={[16, 16]}>
+        <Col xs={12} md={6}>
+          <Card style={{ borderRadius: 14, boxShadow: cardShadow }} bodyStyle={{ padding: 20, textAlign: "center" }}>
+            <div style={{ fontSize: 13, color: "#7c3aed", marginBottom: 12 }}>通过率</div>
+            <Progress type="circle" percent={Math.round(pctVal(overview.pass_rate))} strokeColor="#7c3aed" size={100} />
+          </Card>
+        </Col>
+        <Col xs={12} md={6}>
+          <Card style={{ borderRadius: 14, boxShadow: cardShadow }} bodyStyle={{ padding: 20, textAlign: "center" }}>
+            <div style={{ fontSize: 13, color: "#7c3aed", marginBottom: 12 }}>断言通过率</div>
+            <Progress type="circle" percent={Math.round(pctVal(overview.assertion_pass_rate))} strokeColor="#8b5cf6" size={100} />
+          </Card>
+        </Col>
+        <Col xs={12} md={6}>
+          <Card style={{ borderRadius: 14, boxShadow: cardShadow }} bodyStyle={{ padding: 20, textAlign: "center" }}>
+            <div style={{ fontSize: 13, color: "#7c3aed", marginBottom: 12 }}>接口覆盖率</div>
+            <Progress type="circle" percent={Math.round(pctVal(overview.endpoint_coverage))} strokeColor="#6366f1" size={100} />
+          </Card>
+        </Col>
+        <Col xs={12} md={6}>
+          <Card style={{ borderRadius: 14, boxShadow: cardShadow }} bodyStyle={{ padding: 20, textAlign: "center" }}>
+            <div style={{ fontSize: 13, color: "#7c3aed", marginBottom: 12 }}>平均响应</div>
+            <div style={{ fontSize: 28, fontWeight: 700, color: "#2e1065" }}>
+              {overview.avg_response_time_ms !== null ? `${overview.avg_response_time_ms}ms` : "N/A"}
+            </div>
+          </Card>
+        </Col>
+      </Row>
 
-function MetricBox({ label, value, color }: { label: string; value: string; color: string }) {
-  return (
-    <div style={{ padding: 16, border: `2px solid ${color}`, borderRadius: 8, textAlign: "center" }}>
-      <div style={{ fontSize: "0.8rem", color: "#6b7280" }}>{label}</div>
-      <div style={{ fontSize: "1.5rem", fontWeight: 700, color }}>{value}</div>
+      {trend && trend.points.length > 0 && (
+        <Card title="运行趋势" style={{ marginTop: 20, borderRadius: 14, boxShadow: cardShadow }}>
+          <div style={{ display: "flex", gap: 4, alignItems: "flex-end", height: 120 }}>
+            {trend.points.map((p) => {
+              const h = pctVal(p.pass_rate);
+              const color = h >= 90 ? "#10b981" : h >= 50 ? "#f59e0b" : "#ef4444";
+              return (
+                <div key={p.run_id} title={`${p.run_name}: ${h.toFixed(0)}%`}
+                  style={{
+                    flex: 1, height: `${Math.max(h, 4)}%`, background: color, borderRadius: "4px 4px 0 0",
+                    minWidth: 12, transition: "height 0.3s", boxShadow: `0 2px 8px ${color}40`,
+                  }}
+                />
+              );
+            })}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

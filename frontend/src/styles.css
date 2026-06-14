@@ -1,249 +1,85 @@
+/* ── Global ─────────────────────────────────────────────────────────── */
 :root {
-  --sidebar-w: 220px;
-  --c-bg: #f9fafb;
-  --c-surface: #fff;
-  --c-border: #e5e7eb;
-  --c-text: #111827;
-  --c-muted: #6b7280;
-  --c-primary: #3b82f6;
-  --c-danger: #ef4444;
-  --c-success: #22c55e;
-  color: #17202a;
-  background: #f7f8fa;
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: #2e1065;
+  background: #f5f3ff;
 }
 
 body {
   margin: 0;
-  min-width: 320px;
   min-height: 100vh;
 }
 
-/* ── Layout ─────────────────────────────────────────────────────────── */
-
-.app-layout {
-  display: flex;
-  min-height: 100vh;
+/* ── Ant Design overrides ───────────────────────────────────────────── */
+.ant-layout {
+  background: #f5f3ff !important;
 }
 
-.sidebar {
-  width: var(--sidebar-w);
-  background: var(--c-surface);
-  border-right: 1px solid var(--c-border);
-  padding: 16px;
-  flex-shrink: 0;
+.ant-menu-dark {
+  background: transparent !important;
 }
 
-.sidebar-brand {
-  font-weight: 700;
-  font-size: 1rem;
-  margin-bottom: 16px;
+.ant-menu-dark .ant-menu-item-selected {
+  background: rgba(255, 255, 255, 0.15) !important;
+  border-radius: 8px !important;
 }
 
-.sidebar-brand a {
-  color: var(--c-primary);
-  text-decoration: none;
+.ant-card {
+  border: none !important;
 }
 
-.sidebar-menu {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.ant-table {
+  border-radius: 14px !important;
 }
 
-.sidebar-menu a {
-  display: block;
-  padding: 6px 8px;
-  border-radius: 6px;
-  color: var(--c-text);
-  text-decoration: none;
-  font-size: 0.9rem;
+.ant-btn-primary {
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.3) !important;
 }
 
-.sidebar-menu a:hover {
-  background: #f3f4f6;
+.ant-btn-primary:hover {
+  box-shadow: 0 6px 20px rgba(124, 58, 237, 0.4) !important;
+  transform: translateY(-1px);
 }
 
-.main-content {
-  flex: 1;
-  padding: 24px 32px;
-  max-width: 1100px;
-}
-
-/* ── Typography ─────────────────────────────────────────────────────── */
-
-h1 {
-  font-size: 1.5rem;
-  margin-bottom: 12px;
-}
-
-h2 {
-  font-size: 1.2rem;
-  margin: 16px 0 8px;
-}
-
-/* ── Forms ──────────────────────────────────────────────────────────── */
-
-.form-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-}
-
-input,
-select,
-textarea {
-  padding: 6px 10px;
-  border: 1px solid var(--c-border);
-  border-radius: 6px;
-  font-size: 0.875rem;
-}
-
-button {
-  padding: 6px 14px;
-  border: none;
-  border-radius: 6px;
-  background: var(--c-primary);
-  color: #fff;
-  font-size: 0.875rem;
-  cursor: pointer;
-}
-
-button:hover {
-  opacity: 0.9;
-}
-
-.btn-danger {
-  background: var(--c-danger);
-}
-
-/* ── Tables ─────────────────────────────────────────────────────────── */
-
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.data-table th,
-.data-table td {
-  padding: 8px 12px;
-  text-align: left;
-  font-size: 0.875rem;
-  border-bottom: 1px solid var(--c-border);
-}
-
-.data-table th {
-  background: #f3f4f6;
-  font-weight: 600;
-}
-
-/* ── Cards / Metrics ────────────────────────────────────────────────── */
-
-.card {
-  background: var(--c-surface);
-}
-
-.metric-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.metric-card {
-  background: var(--c-surface);
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-  padding: 16px;
-}
-
-.metric-label {
-  font-size: 0.75rem;
-  color: var(--c-muted);
-  margin-bottom: 4px;
-}
-
-.metric-value {
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
-/* ── Status ─────────────────────────────────────────────────────────── */
-
+/* ── Utility ────────────────────────────────────────────────────────── */
 .muted {
-  color: #617080;
-  font-style: italic;
-}
-
-.status-ok {
-  color: #087443;
-  font-weight: 600;
-}
-
-.status-error {
-  color: #b42318;
-  font-weight: 600;
-}
-
-/* ── Trend bar ──────────────────────────────────────────────────────── */
-
-.trend-bar {
-  display: flex;
-  border-radius: 4px;
-  overflow: hidden;
-  height: 40px;
-  background: #e5e7eb;
-}
-
-/* ── Details / Summary ──────────────────────────────────────────────── */
-
-details {
-  margin: 8px 0;
-}
-
-summary {
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 0.875rem;
-}
-
-pre {
-  background: #f3f4f6;
-  padding: 8px;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  overflow-x: auto;
-  max-height: 300px;
-  overflow-y: auto;
+  color: #7c3aed;
+  opacity: 0.7;
 }
 
 code {
   font-size: 0.85rem;
-  background: #f3f4f6;
-  padding: 1px 4px;
-  border-radius: 3px;
+  background: #f5f3ff;
+  padding: 2px 6px;
+  border-radius: 4px;
+  color: #5b21b6;
 }
 
-label {
-  font-size: 0.85rem;
-  display: flex;
-  align-items: center;
-  gap: 4px;
+pre {
+  background: #f5f3ff;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  overflow-x: auto;
+  max-height: 200px;
+  color: #2e1065;
+}
+
+/* ── Neumorphic card effect ─────────────────────────────────────────── */
+.neumorph {
+  background: #f5f3ff;
+  border-radius: 16px;
+  box-shadow:
+    8px 8px 24px rgba(124, 58, 237, 0.08),
+    -8px -8px 24px rgba(255, 255, 255, 0.9),
+    inset 1px 1px 1px rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(124, 58, 237, 0.06);
+}
+
+.neumorph-inset {
+  background: #ede9fe;
+  border-radius: 12px;
+  box-shadow:
+    inset 4px 4px 12px rgba(124, 58, 237, 0.08),
+    inset -2px -2px 8px rgba(255, 255, 255, 0.6);
 }
