@@ -28,8 +28,11 @@ export function TestRunList() {
   useEffect(load, [pid]);
 
   const handleRun = async () => {
-    if (!form.name) return;
-    const payload: Record<string, unknown> = { name: form.name, trigger_type: "manual" };
+    if (!form.name.trim()) {
+      message.warning("请输入执行名称");
+      return;
+    }
+    const payload: Record<string, unknown> = { name: form.name.trim(), trigger_type: "manual" };
     if (form.environment_id) payload.environment_id = form.environment_id;
     if (form.suite_id) payload.suite_id = form.suite_id;
     await createTestRun(pid, payload);
@@ -50,7 +53,8 @@ export function TestRunList() {
       <div className="soft-toolbar" style={{ marginBottom: 20 }}>
         <Space wrap>
           <Input placeholder="执行名称" value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ width: 200 }} />
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            onPressEnter={handleRun} style={{ width: 200 }} />
           <Select placeholder="选择环境" style={{ width: 180 }} value={form.environment_id || undefined}
             onChange={(v) => setForm({ ...form, environment_id: v ?? 0 })} allowClear
             options={envs.map((e) => ({ value: e.id, label: e.name }))} />

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Table, Button, Space, message } from "antd";
+import { Table, Button, Space, Modal, Input, message } from "antd";
 import { RobotOutlined, CheckOutlined, CloseOutlined } from "@ant-design/icons";
 import { listAiRecords, generateTestCases, reviewAiRecord } from "../api/other";
 import { listEndpoints } from "../api/endpoints";
@@ -14,6 +14,8 @@ export function AiRecordList() {
   const [data, setData] = useState<AiRecord[] | null>(null);
   const [, setEps] = useState<Endpoint[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [genOpen, setGenOpen] = useState(false);
+  const [genForm, setGenForm] = useState({ endpointId: "", count: "3" });
 
   const load = () => {
     Promise.all([listAiRecords(pid), listEndpoints(pid)])
@@ -23,11 +25,20 @@ export function AiRecordList() {
   useEffect(load, [pid]);
 
   const handleGenerate = async () => {
-    const epId = prompt("要生成用例的接口 ID：");
-    if (!epId) return;
-    const count = Number(prompt("生成数量 (1-10)：", "3")) || 3;
-    await generateTestCases(pid, Number(epId), Math.min(count, 10));
+    const epId = Number(genForm.endpointId);
+    const count = Number(genForm.count);
+    if (!genForm.endpointId.trim() || isNaN(epId)) {
+      message.warning("请输入有效的接口 ID");
+      return;
+    }
+    if (isNaN(count) || count < 1 || count > 10) {
+      message.warning("生成数量需要为 1-10");
+      return;
+    }
+    await generateTestCases(pid, epId, count);
     message.success("用例生成已提交");
+    setGenOpen(false);
+    setGenForm({ endpointId: "", count: "3" });
     load();
   };
 
@@ -39,12 +50,20 @@ export function AiRecordList() {
       <div style={{ marginBottom: 24, display: "flex", justifyContent: "space-between" }}>
         <div>
           <h1 className="page-title">AI 记录</h1>
-          <p className="page-subtitle">
-            AI 辅助生成测试用例草稿和失败摘要。所有 AI 输出需经过审核才会生效。
-          </p>
+          <p className="page-subtitle">AI 辅助生成测试用例草稿和失败摘要。所有 AI 输出需经过审核才会生效。</p>
         </div>
-        <Button type="primary" icon={<RobotOutlined />} onClick={handleGenerate}>生成用例</Button>
+        <Button type="primary" icon={<RobotOutlined />} onClick={() => setGenOpen(true)}>生成用例</Button>
       </div>
+
+      <Modal title="AI 生成测试用例" open={genOpen} onOk={handleGenerate}
+        onCancel={() => setGenOpen(false)} okText="生成" cancelText="取消">
+        <Space direction="vertical" style={{ width: "100%" }}>
+          <Input placeholder="接口 ID" value={genForm.endpointId}
+            onChange={(e) => setGenForm({ ...genForm, endpointId: e.target.value })} />
+          <Input placeholder="生成数量 (1-10)" value={genForm.count}
+            onChange={(e) => setGenForm({ ...genForm, count: e.target.value })} />
+        </Space>
+      </Modal>
 
       {data.length === 0 ? <Empty message="暂无 AI 记录" /> : (
         <div className="soft-card" style={{ padding: 0 }}>

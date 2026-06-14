@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Table, Select, Button, Card, message, Space } from "antd";
+import { Table, Select, Button, Space, message } from "antd";
 import { ImportOutlined } from "@ant-design/icons";
 import { listEndpoints, importApiSpec } from "../api/endpoints";
 import type { Endpoint } from "../types/models";
@@ -26,9 +26,16 @@ export function EndpointList() {
   useEffect(load, [pid, filter]);
 
   const handleImport = async () => {
-    if (!specContent.trim()) return;
+    if (!specContent.trim()) {
+      message.warning("请粘贴 OpenAPI JSON 或 YAML 内容");
+      return;
+    }
     const isJson = specContent.trim().startsWith("{");
-    await importApiSpec(pid, { name: "导入的接口文档", spec_type: isJson ? "openapi_json" : "openapi_yaml", raw_content: specContent });
+    await importApiSpec(pid, {
+      name: "导入的接口文档",
+      spec_type: isJson ? "openapi_json" : "openapi_yaml",
+      raw_content: specContent,
+    });
     setSpecContent("");
     setShowImport(false);
     message.success("导入成功");
@@ -42,18 +49,19 @@ export function EndpointList() {
     <div>
       <div style={{ marginBottom: 24, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
-          <h1 style={{ fontSize: 24, fontWeight: 700, color: "#2e1065", margin: "0 0 8px" }}>接口资产</h1>
-          <p style={{ color: "#7c3aed", margin: 0 }}>被测系统的 API 接口列表。导入 OpenAPI 文档可自动生成接口资产。</p>
+          <h1 className="page-title">接口资产</h1>
+          <p className="page-subtitle">被测系统的 API 接口列表。导入 OpenAPI 文档可自动生成接口资产。</p>
         </div>
         <Button type="primary" icon={<ImportOutlined />} onClick={() => setShowImport(!showImport)}>导入 OpenAPI</Button>
       </div>
 
       {showImport && (
-        <Card title="导入 OpenAPI 文档" style={{ marginBottom: 16, borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}>
-          <textarea rows={6} style={{ width: "100%", borderRadius: 8, border: "1px solid #ddd6fe", padding: 12, fontFamily: "monospace" }}
-            value={specContent} onChange={(e) => setSpecContent(e.target.value)} placeholder="粘贴 OpenAPI JSON 或 YAML 内容..." />
+        <div className="soft-card" style={{ marginBottom: 20, padding: 20 }}>
+          <textarea rows={6} style={{ width: "100%", borderRadius: 12, border: "1px solid #ded8fa", padding: 12, fontFamily: "monospace", fontSize: 13 }}
+            value={specContent} onChange={(e) => setSpecContent(e.target.value)}
+            placeholder="粘贴 OpenAPI JSON 或 YAML 内容..." />
           <Button type="primary" onClick={handleImport} style={{ marginTop: 12 }}>导入</Button>
-        </Card>
+        </div>
       )}
 
       <Space style={{ marginBottom: 16 }}>
@@ -62,11 +70,10 @@ export function EndpointList() {
       </Space>
 
       {data.length === 0 ? <Empty message="暂无接口，请导入 OpenAPI 文档" /> : (
-        <div style={{ background: "#fff", borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}>
-          <Table<Endpoint>
-            dataSource={data} rowKey="id" pagination={{ pageSize: 20 }}
+        <div className="soft-card" style={{ padding: 0 }}>
+          <Table<Endpoint> dataSource={data} rowKey="id" pagination={{ pageSize: 20 }}
             columns={[
-              { title: "方法", dataIndex: "method", width: 80, render: (v: string) => <code style={{ color: "#7c3aed", fontWeight: 600 }}>{v}</code> },
+              { title: "方法", dataIndex: "method", width: 80, render: (v: string) => <code style={{ color: "#6F5ED6", fontWeight: 600 }}>{v}</code> },
               { title: "路径", dataIndex: "path", render: (v: string) => <code>{v}</code> },
               { title: "摘要", dataIndex: "summary", width: 200, render: (v: string | null) => v || "-" },
               { title: "标签", dataIndex: "tags", width: 160, render: (v: string[]) => (v || []).join(", ") || "-" },
