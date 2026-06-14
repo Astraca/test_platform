@@ -182,6 +182,11 @@ body {
   overflow: hidden;
 }
 
+.ant-table-pagination.ant-pagination {
+  justify-content: center;
+  margin: 16px 0 8px !important;
+}
+
 .ant-btn-primary {
   background: linear-gradient(135deg, #9b8ae8 0%, #8f7ee0 100%) !important;
   border: none !important;

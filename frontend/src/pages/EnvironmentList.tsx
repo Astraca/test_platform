@@ -221,7 +221,14 @@ export function EnvironmentList() {
 
       {data.length === 0 ? <Empty message="暂无测试环境" /> : (
         <div className="soft-card" style={{ padding: 0 }}>
-          <Table<Environment> dataSource={data} rowKey="id" pagination={false}
+          <Table<Environment> dataSource={data} rowKey="id"
+            pagination={{
+              defaultPageSize: 5,
+              pageSizeOptions: [5, 10, 15],
+              showSizeChanger: true,
+              showTotal: (t) => `共 ${t} 个环境`,
+              style: { textAlign: "center" },
+            }}
             columns={[
               { title: "名称", dataIndex: "name", width: 120 },
               { title: "Base URL", dataIndex: "base_url", width: 200, render: (v: string) => <code style={{ fontSize: 12 }}>{v}</code> },
