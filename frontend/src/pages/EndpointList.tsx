@@ -14,7 +14,7 @@ export function EndpointList() {
   const pid = Number(projectId);
   const [data, setData] = useState<Endpoint[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState({ method: "", tag: "" });
+  const [filter, setFilter] = useState({ method: "", tag: "", search: "" });
   const [showImport, setShowImport] = useState(false);
   const [specContent, setSpecContent] = useState("");
 
@@ -27,6 +27,7 @@ export function EndpointList() {
     const params: Record<string, string> = {};
     if (filter.method) params.method = filter.method;
     if (filter.tag) params.tag = filter.tag;
+    if (filter.search) params.path = filter.search;
     listEndpoints(pid, params).then(setData).catch((e) => setError(e.message));
   };
   useEffect(load, [pid, filter]);
@@ -115,6 +116,9 @@ export function EndpointList() {
       <Space style={{ marginBottom: 16 }}>
         <Select placeholder="全部方法" allowClear style={{ width: 130 }} value={filter.method || undefined}
           onChange={(v) => setFilter({ ...filter, method: v || "" })} options={METHODS.map((m) => ({ value: m, label: m }))} />
+        <Input allowClear placeholder="搜索路径…" value={filter.search}
+          onChange={(e) => setFilter({ ...filter, search: e.target.value })}
+          style={{ width: 240 }} />
       </Space>
 
       {data.length === 0 ? <Empty message="暂无接口，请导入 OpenAPI 文档" /> : (
