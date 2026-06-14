@@ -11,7 +11,7 @@ const colorMap: Record<string, string> = {
   rejected: "error",
   pending: "warning",
   pending_review: "warning",
-  running: "processing",
+  running: "purple",
   draft: "default",
   disabled: "default",
   canceled: "default",

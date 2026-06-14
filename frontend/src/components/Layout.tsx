@@ -19,7 +19,6 @@ const { Sider, Content } = AntLayout;
 function useSelectedKeys() {
   const { pathname } = useLocation();
   const parts = pathname.split("/").filter(Boolean);
-  if (parts.length >= 4) return [`/projects/:projectId/${parts[2]}`];
   if (parts.length >= 3) return [`/projects/:projectId/${parts[2]}`];
   if (parts.length >= 2 && parts[0] === "projects" && parts[1].match(/^\d+$/))
     return [`/projects/:projectId`];
@@ -34,20 +33,20 @@ export function Layout() {
     { key: "/projects", icon: <ProjectOutlined />, label: "项目" },
   ];
 
-  const handleClick: MenuProps["onClick"] = ({ key }) => nav(key);
-
   return (
     <AntLayout style={{ minHeight: "100vh" }}>
-      <Sider width={220} className="sidebar-gradient">
-        <div style={{ height: 56, display: "flex", alignItems: "center", justifyContent: "center", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
-          <span style={{ color: "#fff", fontWeight: 700, fontSize: 16, letterSpacing: -0.3 }}>
-            🧪 Test Platform
-          </span>
+      <Sider width={220} className="sidebar-light" style={{ paddingTop: 12 }}>
+        <div style={{
+          height: 52, display: "flex", alignItems: "center", justifyContent: "center",
+          fontWeight: 700, fontSize: 17, letterSpacing: -0.4, color: "#6F5ED6",
+        }}>
+          🧪 Test Platform
         </div>
-        <Menu theme="dark" mode="inline" selectedKeys={selected} items={items} onClick={handleClick}
+        <Menu mode="inline" selectedKeys={selected} items={items}
+          onClick={({ key }) => nav(key)}
           style={{ background: "transparent", borderRight: 0, marginTop: 8 }} />
       </Sider>
-      <Content style={{ padding: 24, background: "var(--bg)", minHeight: "100vh" }}>
+      <Content className="soft-page" style={{ padding: 28, minHeight: "100vh" }}>
         <Outlet />
       </Content>
     </AntLayout>
@@ -73,21 +72,20 @@ export function ProjectLayout() {
     { key: `${base}/ai`, icon: <RobotOutlined />, label: "AI" },
   ];
 
-  const handleClick: MenuProps["onClick"] = ({ key }) => nav(key);
-
   return (
     <AntLayout style={{ minHeight: "100vh" }}>
-      <Sider width={220} className="sidebar-gradient">
-        <div style={{ height: 56, display: "flex", alignItems: "center", justifyContent: "center", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
-          <span style={{ color: "rgba(255,255,255,0.65)", fontSize: 13, cursor: "pointer" }}
-            onClick={() => nav("/projects")}>
-            ← 返回项目列表
-          </span>
+      <Sider width={220} className="sidebar-light" style={{ paddingTop: 12 }}>
+        <div style={{
+          height: 52, display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: 13, color: "var(--color-text-tertiary)", cursor: "pointer",
+        }} onClick={() => nav("/projects")}>
+          ← 返回项目列表
         </div>
-        <Menu theme="dark" mode="inline" selectedKeys={selected} items={items} onClick={handleClick}
+        <Menu mode="inline" selectedKeys={selected} items={items}
+          onClick={({ key }) => nav(key)}
           style={{ background: "transparent", borderRight: 0, marginTop: 8 }} />
       </Sider>
-      <Content style={{ padding: 24, background: "var(--bg)", minHeight: "100vh" }}>
+      <Content className="soft-page" style={{ padding: 28, minHeight: "100vh" }}>
         <Outlet />
       </Content>
     </AntLayout>

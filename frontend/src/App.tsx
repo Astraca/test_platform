@@ -1,6 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ConfigProvider, App as AntApp } from "antd";
-import { themeConfig } from "./theme";
+import { purpleSoftTheme } from "./theme";
 import { Layout, ProjectLayout } from "./components/Layout";
 import { ProjectList } from "./pages/ProjectList";
 import { ProjectOverview } from "./pages/ProjectOverview";
@@ -17,7 +17,7 @@ import { AiRecordList } from "./pages/AiRecordList";
 
 export function App() {
   return (
-    <ConfigProvider theme={themeConfig}>
+    <ConfigProvider theme={purpleSoftTheme}>
       <AntApp>
         <BrowserRouter>
           <Routes>

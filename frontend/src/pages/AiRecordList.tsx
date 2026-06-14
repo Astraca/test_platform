@@ -38,22 +38,23 @@ export function AiRecordList() {
     <div>
       <div style={{ marginBottom: 24, display: "flex", justifyContent: "space-between" }}>
         <div>
-          <h1 style={{ fontSize: 24, fontWeight: 700, color: "#2e1065", margin: "0 0 8px" }}>AI 记录</h1>
-          <p style={{ color: "#7c3aed", margin: 0 }}>AI 辅助生成测试用例草稿和失败摘要。所有 AI 输出需经过审核才会生效。</p>
+          <h1 className="page-title">AI 记录</h1>
+          <p className="page-subtitle">
+            AI 辅助生成测试用例草稿和失败摘要。所有 AI 输出需经过审核才会生效。
+          </p>
         </div>
         <Button type="primary" icon={<RobotOutlined />} onClick={handleGenerate}>生成用例</Button>
       </div>
 
       {data.length === 0 ? <Empty message="暂无 AI 记录" /> : (
-        <div style={{ background: "#fff", borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}>
-          <Table<AiRecord>
-            dataSource={data} rowKey="id" pagination={{ pageSize: 15 }}
+        <div className="soft-card" style={{ padding: 0 }}>
+          <Table<AiRecord> dataSource={data} rowKey="id" pagination={{ pageSize: 15 }}
             columns={[
               { title: "任务", dataIndex: "task_type", width: 130, render: (v: string) => taskTypeLabel(v) },
               { title: "关联", width: 140, render: (_, r) => r.related_type ? `${r.related_type} #${r.related_id}` : "-" },
               { title: "审核", dataIndex: "review_status", width: 100, render: (v: string) => <StatusBadge status={v} /> },
               { title: "时间", dataIndex: "created_at", width: 170, render: (v: string) => formatDateTime(v) },
-              { title: "操作", width: 140, render: (_, r) => r.review_status === "pending_review" ? (
+              { title: "操作", width: 160, render: (_, r) => r.review_status === "pending_review" ? (
                 <Space>
                   <Button size="small" icon={<CheckOutlined />} onClick={() => reviewAiRecord(r.id, "accept").then(load)}>采纳</Button>
                   <Button size="small" danger icon={<CloseOutlined />} onClick={() => reviewAiRecord(r.id, "reject").then(load)}>拒绝</Button>
