@@ -454,6 +454,10 @@ export function TestCaseList() {
             onChange={(v) => setFilter({ ...filter, priority: v || "" })}
             options={PRIORITIES.map((p) => ({ value: p, label: <PriorityChip priority={p} /> }))}
           />
+        </Space>
+
+        {/* Right: create button */}
+        <Space wrap size="middle">
           <Input
             allowClear
             placeholder="用例名称"
@@ -462,12 +466,11 @@ export function TestCaseList() {
             onPressEnter={handleCreate}
             style={{ width: 180 }}
           />
+          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate} style={{ flexShrink: 0 }}>
+            新建用例
+          </Button>
         </Space>
 
-        {/* Right: create button */}
-        <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate} style={{ flexShrink: 0 }}>
-          新建用例
-        </Button>
       </div>
 
       {/* Table */}

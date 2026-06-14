@@ -61,6 +61,28 @@ body {
   background: #9B8AE8;
 }
 
+/* Firefox */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cebeff transparent;
+}
+
+/* Ant Design overlay scrollbars (Select dropdown, Dropdown menu, etc.) */
+.ant-select-dropdown ::-webkit-scrollbar-thumb,
+.ant-dropdown-menu ::-webkit-scrollbar-thumb,
+.ant-drawer-body::-webkit-scrollbar-thumb,
+.ant-modal-body::-webkit-scrollbar-thumb {
+  background: #cebeff;
+  border-radius: 3px;
+}
+
+.ant-select-dropdown ::-webkit-scrollbar-thumb:hover,
+.ant-dropdown-menu ::-webkit-scrollbar-thumb:hover,
+.ant-drawer-body::-webkit-scrollbar-thumb:hover,
+.ant-modal-body::-webkit-scrollbar-thumb:hover {
+  background: #9B8AE8;
+}
+
 /* ── Soft page background ───────────────────────────────────────────── */
 .soft-page {
   min-height: 100vh;

@@ -24,6 +24,35 @@ const CASE_TYPES = ["api", "flow", "auth", "file_upload", "boundary", "negative"
 const PRIORITIES = ["P0", "P1", "P2", "P3"];
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
+const METHOD_COLORS: Record<string, string> = {
+  GET: "#059669",
+  POST: "#3b82f6",
+  PUT: "#d97706",
+  PATCH: "#8b5cf6",
+  DELETE: "#ef4444",
+};
+
+/** Colored method `<code>` tag — matches EndpointList style */
+function methodCode(m: string) {
+  const c = METHOD_COLORS[m] || "#6b7280";
+  return (
+    <code
+      style={{
+        background: c,
+        color: "#fff",
+        padding: "1px 7px",
+        borderRadius: 4,
+        fontWeight: 700,
+        fontSize: 11,
+        marginRight: 6,
+        flexShrink: 0,
+      }}
+    >
+      {m}
+    </code>
+  );
+}
+
 interface Props {
   testCase: TestCase;
   open: boolean;
@@ -203,6 +232,16 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
                 const label = option?.label as string || "";
                 return label.toLowerCase().includes(input.toLowerCase());
               }}
+              optionRender={(option) => {
+                const ep = endpoints.find((e) => e.id === option.value);
+                if (!ep) return option.label;
+                return (
+                  <span style={{ display: "inline-flex", alignItems: "center" }}>
+                    {methodCode(ep.method)}
+                    <code style={{ fontSize: 13 }}>{ep.path}</code>
+                  </span>
+                );
+              }}
               options={endpoints.map((ep) => ({
                 value: ep.id,
                 label: `${ep.method} ${ep.path}`,
@@ -256,6 +295,10 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
               value={step.method}
               onChange={(v) => updateStep(idx, { method: v })}
               style={{ width: 100 }}
+              optionRender={(option) => {
+                const m = option.value as string;
+                return methodCode(m);
+              }}
               options={METHODS.map((m) => ({ value: m, label: m }))}
             />
             <Input
