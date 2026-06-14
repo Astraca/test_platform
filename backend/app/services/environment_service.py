@@ -62,10 +62,25 @@ def update_environment(
     return environment
 
 
-def delete_environment(db: Session, environment: Environment) -> None:
-    """Delete an environment."""
+def delete_environment(db: Session, environment: Environment) -> str | None:
+    """Delete an environment. Returns the name of the new default if auto-promoted."""
+    was_default = environment.is_default
+    project_id = environment.project_id
     db.delete(environment)
     db.commit()
+
+    if was_default:
+        latest = db.scalars(
+            select(Environment)
+            .where(Environment.project_id == project_id)
+            .order_by(Environment.created_at.desc())
+            .limit(1)
+        ).first()
+        if latest:
+            latest.is_default = True
+            db.commit()
+            return latest.name
+    return None
 
 
 def set_default_environment(db: Session, environment: Environment) -> Environment:

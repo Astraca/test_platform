@@ -14,7 +14,7 @@ export function updateEnvironment(id: number, data: Record<string, unknown>) {
   return api.put<Environment>(`/api/environments/${id}`, data);
 }
 export function deleteEnvironment(id: number) {
-  return api.delete(`/api/environments/${id}`);
+  return api.delete<{ deleted: string; new_default: string | null }>(`/api/environments/${id}`);
 }
 export function setDefaultEnvironment(id: number) {
   return api.post<Environment>(`/api/environments/${id}/set-default`);

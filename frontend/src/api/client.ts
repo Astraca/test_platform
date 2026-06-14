@@ -54,7 +54,7 @@ export const api = {
       body: body ? JSON.stringify(body) : undefined,
     });
   },
-  delete(path: string): Promise<void> {
-    return request<void>(path, { method: "DELETE" });
+  delete<T = void>(path: string): Promise<T> {
+    return request<T>(path, { method: "DELETE" });
   },
 };

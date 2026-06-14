@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
@@ -58,14 +58,16 @@ def update_environment(
     return environment_service.to_environment_read(updated)
 
 
-@router.delete("/environments/{environment_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_environment(environment_id: int, db: DbSession) -> Response:
+@router.delete("/environments/{environment_id}")
+def delete_environment(environment_id: int, db: DbSession) -> dict:
     """Delete an environment."""
     environment = environment_service.get_environment(db, environment_id)
     if environment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Environment not found")
-    environment_service.delete_environment(db, environment)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    new_default = environment_service.delete_environment(db, environment)
+    if new_default:
+        return {"deleted": environment.name, "new_default": new_default}
+    return {"deleted": environment.name, "new_default": None}
 
 
 @router.post("/environments/{environment_id}/set-default", response_model=EnvironmentRead)

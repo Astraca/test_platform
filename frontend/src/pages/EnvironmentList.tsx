@@ -158,8 +158,13 @@ export function EnvironmentList() {
   };
 
   const handleDelete = async (id: number) => {
-    await deleteEnvironment(id);
-    message.success("环境已删除"); load();
+    const result = await deleteEnvironment(id);
+    if (result?.new_default) {
+      message.success(`已删除，${result.new_default} 已自动设为默认环境`);
+    } else {
+      message.success("环境已删除");
+    }
+    load();
   };
 
   if (error) return <ErrorBlock message={error} onRetry={load} />;

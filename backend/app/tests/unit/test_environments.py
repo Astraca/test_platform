@@ -66,7 +66,7 @@ def test_environment_crud_and_default_switch(client: TestClient, db_session: Ses
     assert update_response.json()["request_timeout_seconds"] == 20
 
     delete_response = client.delete(f"/api/environments/{second_environment['id']}")
-    assert delete_response.status_code == 204
+    assert delete_response.status_code == 200
 
 
 def test_environment_requires_existing_project(client: TestClient) -> None:
