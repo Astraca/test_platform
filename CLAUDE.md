@@ -780,3 +780,283 @@ Follow all rules in AGENTS.md.
 不要把科研分析系统业务字段写入核心模型。
 完成后运行 uv run ruff check . 和 uv run pytest。
 ```
+
+# Git 版本控制规范补充
+
+## 1. 强制要求
+
+完成任何开发任务、修复任务、重构任务、文档更新任务后，必须进行 Git 版本控制。
+
+除非用户明确要求不提交，否则每个完整任务结束后都必须：
+
+1. 查看当前变更。
+2. 运行必要检查。
+3. 更新 docs/WORKLOG.md。
+4. 暂存相关文件。
+5. 使用中文 commit message 提交。
+6. 在最终回复中说明提交哈希和提交内容。
+
+## 2. 提交前必须执行的命令
+
+每次提交前必须执行：
+
+```bash
+git status
+```
+
+如果修改了后端代码，必须执行：
+
+```bash
+uv run ruff check .
+uv run pytest
+```
+
+如果修改了前端代码，必须执行：
+
+```bash
+npm run lint
+npm run build
+```
+
+如果只是修改文档，可以不运行代码测试，但必须在 `docs/WORKLOG.md` 中说明：
+
+```text
+本次仅修改文档，未运行后端/前端测试。
+```
+
+## 3. Git 提交流程
+
+标准流程如下：
+
+```bash
+git status
+git diff
+uv run ruff check .
+uv run pytest
+git add <相关文件>
+git commit -m "类型：中文描述"
+git status
+```
+
+如果涉及前端：
+
+```bash
+npm run lint
+npm run build
+```
+
+如果项目尚未初始化 Git 仓库，应先执行：
+
+```bash
+git init
+git status
+```
+
+然后进行首次提交。
+
+## 4. 中文 commit message 规范
+
+提交信息必须使用中文描述主要变化。格式如下：
+
+```text
+类型：简要说明
+```
+
+推荐类型：
+
+```text
+初始化：用于项目初始化
+新增：用于新增功能
+修复：用于缺陷修复
+调整：用于功能调整
+重构：用于代码结构优化
+文档：用于文档更新
+测试：用于测试相关变更
+配置：用于工程配置变更
+安全：用于安全相关变更
+```
+
+示例：
+
+```bash
+git commit -m "初始化：创建质量测试平台后端项目骨架"
+git commit -m "新增：实现项目管理接口"
+git commit -m "新增：实现测试用例管理模块"
+git commit -m "修复：处理 HTTP Runner 请求超时异常"
+git commit -m "调整：优化测试套件执行顺序逻辑"
+git commit -m "重构：拆分断言引擎和变量替换逻辑"
+git commit -m "文档：更新 PRD、SPEC 和 Agent 开发规范"
+git commit -m "测试：补充断言引擎单元测试"
+git commit -m "配置：增加 Ruff 和 pytest 配置"
+```
+
+## 5. 提交粒度
+
+一个 commit 应对应一个清晰任务。
+
+允许：
+
+1. 一个功能模块一个 commit。
+2. 一个 bug 修复一个 commit。
+3. 一次文档更新一个 commit。
+4. 一次配置调整一个 commit。
+
+不推荐：
+
+1. 多个无关功能放进同一个 commit。
+2. 文档、后端、前端大量无关修改混在一起。
+3. 未完成代码直接提交到主分支。
+4. 用“更新”“修改”“fix”等模糊提交信息。
+
+错误示例：
+
+```bash
+git commit -m "更新"
+git commit -m "修改代码"
+git commit -m "fix"
+git commit -m "测试一下"
+```
+
+正确示例：
+
+```bash
+git commit -m "新增：实现 Environment 测试环境管理接口"
+git commit -m "修复：避免变量缺失时被替换为空字符串"
+git commit -m "文档：增加 WORKLOG 开发记录规范"
+```
+
+## 6. 分支规范
+
+每个较大的功能任务应使用独立分支。
+
+分支命名建议使用英文，便于工具识别：
+
+```bash
+git checkout -b feature/project-management
+git checkout -b feature/http-runner
+git checkout -b feature/testpack-loader
+git checkout -b fix/variable-missing-error
+git checkout -b docs/worklog
+```
+
+如果任务较小，可以在当前开发分支完成，但仍然必须保持 commit 信息清晰。
+
+## 7. WORKLOG 与 Git 的关系
+
+`docs/WORKLOG.md` 必须记录任务级变化，Git commit 记录代码级变化。
+
+每次 commit 前，必须确认 `docs/WORKLOG.md` 已更新。
+
+`docs/WORKLOG.md` 至少记录：
+
+1. 任务名称。
+2. 完成内容。
+3. 修改文件。
+4. 影响模块。
+5. 测试结果。
+6. 遗留问题。
+7. 关联 commit 哈希。
+
+如果提交前尚不知道 commit 哈希，可以先写：
+
+```text
+关联提交：提交后补充
+```
+
+提交完成后，再补充 commit 哈希，并进行一个文档补充提交；或者在最终回复中说明 commit 哈希。推荐第一种方式用于正式开发，第二种方式用于快速迭代。
+
+## 8. Agent 最终回复要求
+
+Agent 完成任务后的最终回复必须包含：
+
+1. 完成了什么。
+2. 修改了哪些主要文件。
+3. 执行了哪些检查。
+4. Git commit 信息。
+5. 当前是否还有未提交变更。
+6. 遗留问题。
+
+示例：
+
+```text
+已完成 Project 管理模块。
+
+主要修改：
+- backend/app/models/project.py
+- backend/app/schemas/project.py
+- backend/app/services/project_service.py
+- backend/app/api/routes_projects.py
+- docs/WORKLOG.md
+
+检查结果：
+- uv run ruff check .：通过
+- uv run pytest：通过
+
+Git 提交：
+- 提交信息：新增：实现 Project 项目管理模块
+- 提交哈希：abc1234
+
+当前工作区：
+- 无未提交变更
+```
+
+## 9. 禁止行为
+
+Agent 不得：
+
+1. 完成代码修改后不提交。
+2. 使用英文或模糊 commit message 代替中文说明。
+3. 在未运行必要检查的情况下声称测试通过。
+4. 将密钥、`.env`、临时文件、缓存文件提交到 Git。
+5. 把无关改动混入同一次提交。
+6. 用 `git add .` 盲目提交所有文件，除非已确认所有变更都属于当前任务。
+7. 执行 `git push --force`。
+8. 执行破坏性 Git 操作，例如 `git reset --hard`、`git clean -fd`，除非用户明确要求。
+9. 修改 Git 历史，除非用户明确要求。
+
+## 10. 推荐 .gitignore
+
+项目根目录应包含 `.gitignore`，至少包括：
+
+```gitignore
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+dist/
+build/
+
+# Node
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.vite/
+frontend/dist/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Uploaded files / generated reports
+uploads/
+reports/generated/
+tmp/
+```

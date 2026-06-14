@@ -1,0 +1,448 @@
+# WORKLOG.md：开发工作记录与功能变更日志
+
+## 1. 文档目的
+
+本文档用于记录“软件项目质量分析与智能测试平台”的开发进展、任务完成情况、功能变化、设计调整、风险问题和后续计划。
+
+本文档不用于撰写实践报告，也不用于替代 Git commit。它用于辅助开发过程管理，尤其用于控制 Codex、Claude Code 等 AI Coding Agent 的开发上下文，避免重复开发、功能漂移和架构偏离。
+
+## 2. 使用规则
+
+### 2.1 什么时候必须更新本文档
+
+以下情况必须更新本文档：
+
+1. 完成一个功能模块。
+2. 修改核心数据模型。
+3. 修改 API 契约。
+4. 修改测试执行器。
+5. 修改断言引擎。
+6. 修改 AI 模块行为。
+7. 修改 Test Pack 机制。
+8. 修改前端核心页面。
+9. 引入新依赖。
+10. 修改项目结构。
+11. 发现重要缺陷或风险。
+12. 放弃或推迟某个原计划功能。
+
+### 2.2 每次记录的最低要求
+
+每条记录至少包含：
+
+1. 日期。
+2. 任务名称。
+3. 当前状态。
+4. 完成内容。
+5. 变更范围。
+6. 影响模块。
+7. 测试情况。
+8. 遗留问题。
+9. 后续动作。
+
+### 2.3 状态定义
+
+任务状态使用以下值：
+
+```text
+TODO        尚未开始
+IN_PROGRESS 正在开发
+DONE        已完成
+BLOCKED     被阻塞
+CHANGED     需求或设计发生变化
+DEFERRED    推迟处理
+CANCELED    取消
+```
+
+### 2.4 变更类型定义
+
+变更类型使用以下值：
+
+```text
+feature     新增功能
+fix         缺陷修复
+refactor    重构
+docs        文档变更
+test        测试变更
+infra       工程配置变更
+design      架构或设计变更
+security    安全相关变更
+```
+
+## 3. 当前项目状态总览
+
+| 项目项               | 当前状态 | 说明                                      |
+| ----------------- | ---- | --------------------------------------- |
+| 项目定位              | DONE | 平台定位为通用软件质量分析与智能测试平台                    |
+| 被测系统策略            | DONE | 科研分析系统作为第一个 SUT，但不进入平台核心硬编码             |
+| PRD               | DONE | 已定义通用平台需求、Test Pack 机制和 MVP 范围          |
+| SPEC              | DONE | 已定义技术架构、数据模型、API、Runner、AI、Test Pack 规格 |
+| AGENTS.md         | DONE | 已定义 AI Coding Agent 开发规则                |
+| 后端项目骨架            | DONE | 已初始化 FastAPI + uv + Ruff + pytest，并提供 health check |
+| 前端项目骨架            | DONE | 已初始化 Vite + React + TypeScript，并提供健康检查入口 |
+| Project 模块        | TODO | 待开发                                     |
+| Environment 模块    | TODO | 待开发                                     |
+| OpenAPI 导入        | TODO | 待开发                                     |
+| TestCase 模块       | TODO | 待开发                                     |
+| TestSuite 模块      | TODO | 待开发                                     |
+| HTTP Runner       | TODO | 待开发                                     |
+| Assertion Engine  | TODO | 待开发                                     |
+| Variable Engine   | TODO | 待开发                                     |
+| Quality Dashboard | TODO | 待开发                                     |
+| Code Scan         | TODO | 待开发                                     |
+| Test Pack Loader  | TODO | 待开发                                     |
+| AI 辅助模块           | TODO | 待开发                                     |
+
+## 4. 任务记录
+
+### 2026-XX-XX：项目开发文档初始化
+
+| 字段   | 内容                     |
+| ---- | ---------------------- |
+| 任务名称 | 初始化 PRD、SPEC、AGENTS.md |
+| 状态   | DONE                   |
+| 变更类型 | docs / design          |
+| 相关模块 | docs                   |
+| 完成人  | 手动 / AI Agent          |
+| 关联分支 | docs/init-project-spec |
+| 关联提交 | 待填写                    |
+
+#### 完成内容
+
+1. 明确平台定位为通用软件质量分析与智能测试平台。
+2. 明确当前科研分析系统可作为第一个被测系统。
+3. 明确禁止将科研分析系统业务字段写入平台核心模型。
+4. 设计 Project、Environment、Endpoint、TestCase、TestSuite、TestRun、TestResult、Fixture、TestPack、AiRecord 等核心模型。
+5. 设计 HTTP Runner、Assertion Engine、Variable Engine、Test Pack Loader、AI 辅助模块。
+6. 设计 Codex / Claude Code 使用规范。
+
+#### 功能变化
+
+初始定义，无历史功能变化。
+
+#### 影响范围
+
+1. docs/PRD.md。
+2. docs/SPEC.md。
+3. AGENTS.md。
+4. CLAUDE.md 建议内容。
+
+#### 测试情况
+
+未涉及代码测试。
+
+#### 遗留问题
+
+1. 尚未初始化后端项目。
+2. 尚未初始化前端项目。
+3. 尚未创建数据库迁移。
+4. 尚未创建 research_analysis testpack。
+
+#### 后续动作
+
+1. 初始化后端 FastAPI 项目。
+2. 初始化前端 React 项目。
+3. 建立基础目录结构。
+4. 实现健康检查接口。
+5. 配置 uv、ruff、pytest。
+
+---
+
+### 2026-06-14：初始化可运行项目骨架
+
+| 字段   | 内容                              |
+| ---- | ------------------------------- |
+| 任务名称 | 初始化后端、前端、Test Pack 与工程配置        |
+| 状态   | DONE                            |
+| 变更类型 | feature / infra / test / docs   |
+| 相关模块 | backend / frontend / testpacks / docs |
+| 完成人  | Codex                           |
+| 关联分支 | main                            |
+| 关联提交 | 本次提交后在最终回复说明                      |
+
+#### 完成内容
+
+1. 创建 FastAPI 后端基础目录，新增 `GET /health` 健康检查接口。
+2. 配置后端 `uv`、Ruff、pytest、`.env.example`、Dockerfile 与最小单元测试。
+3. 创建 Vite + React + TypeScript 前端基础目录，新增统一 API client 雏形与健康检查展示。
+4. 创建 `research_analysis` 与 `demo_sut` 两个 Test Pack 占位目录和 metadata。
+5. 创建根目录 README、`.gitignore`、`docker-compose.yml`，并按规范排除缓存、依赖、构建产物和本地环境文件。
+6. 前端依赖升级到无已知 moderate 及以上 npm audit 漏洞的 Vite 工具链。
+
+#### 功能变化
+
+1. 平台从纯文档仓库变为可运行的前后端分离项目骨架。
+2. 新增后端公开接口 `GET /health`，返回平台服务健康状态。
+3. 前端首页可读取并展示后端健康检查状态。
+
+#### 影响范围
+
+1. `backend/`。
+2. `frontend/`。
+3. `testpacks/`。
+4. `.gitignore`。
+5. `README.md`。
+6. `docker-compose.yml`。
+7. `docs/WORKLOG.md`。
+
+#### 测试情况
+
+已运行：
+
+```bash
+cd backend && uv run ruff check .
+cd backend && uv run pytest
+cd frontend && npm run lint
+cd frontend && npm run build
+cd frontend && npm audit --audit-level=moderate
+```
+
+结果：
+
+```text
+后端 Ruff 通过。
+后端 pytest 通过：1 passed，存在 FastAPI/TestClient 依赖链 deprecation warning。
+前端 lint 通过。
+前端 build 通过。
+npm audit 结果：found 0 vulnerabilities。
+```
+
+#### 遗留问题
+
+1. 尚未实现 Project、Environment、OpenAPI 导入、TestCase、TestSuite 等业务模块。
+2. 后端 pytest 存在第三方依赖的 deprecation warning，当前不影响骨架验收。
+3. 数据库连接、迁移和 ORM 模型仅预留目录，尚未实现。
+
+#### 后续动作
+
+1. 开发 Project 与 Environment 管理模块。
+2. 建立数据库模型、session、迁移配置。
+3. 将 health check 纳入后续部署和 Docker Compose 联调验证。
+
+---
+
+## 5. 功能变更记录
+
+### 变更记录模板
+
+```text
+### YYYY-MM-DD：变更标题
+
+| 字段 | 内容 |
+|---|---|
+| 变更类型 | feature / fix / refactor / docs / test / infra / design / security |
+| 影响模块 | 例如 TestCase / HTTP Runner / AI / Frontend |
+| 变更原因 | 为什么需要改 |
+| 变更前行为 | 修改前是什么 |
+| 变更后行为 | 修改后是什么 |
+| 是否影响数据库 | 是 / 否 |
+| 是否影响 API | 是 / 否 |
+| 是否影响前端 | 是 / 否 |
+| 是否影响 Test Pack | 是 / 否 |
+| 是否需要迁移 | 是 / 否 |
+| 是否更新测试 | 是 / 否 |
+| 是否更新文档 | 是 / 否 |
+
+#### 详细说明
+
+填写变更细节。
+
+#### 风险
+
+填写可能影响。
+
+#### 验证方式
+
+填写如何验证。
+```
+
+### 2026-06-14：创建可运行项目骨架
+
+| 字段 | 内容 |
+|---|---|
+| 变更类型 | feature / infra / test / docs |
+| 影响模块 | Backend / Frontend / TestPack / DevOps |
+| 变更原因 | 项目需要从文档阶段进入可运行开发骨架阶段 |
+| 变更前行为 | 仓库仅包含 PRD、SPEC、AGENTS、CLAUDE 等文档 |
+| 变更后行为 | 可运行 FastAPI 后端、Vite React 前端、基础 Test Pack 目录和本地开发配置 |
+| 是否影响数据库 | 否 |
+| 是否影响 API | 是，新增 `GET /health` |
+| 是否影响前端 | 是，新增首页和健康检查展示 |
+| 是否影响 Test Pack | 是，新增两个 Test Pack 占位目录 |
+| 是否需要迁移 | 否 |
+| 是否更新测试 | 是，新增后端 health check 单元测试 |
+| 是否更新文档 | 是，更新 README 与 WORKLOG |
+
+#### 详细说明
+
+创建任务 1 所需的最小可运行工程结构。后端仅提供健康检查和配置入口，前端仅提供基础页面与统一 API client 雏形，Test Pack 仅提供 metadata 和目录占位，不实现业务专用核心逻辑。
+
+#### 风险
+
+1. 后续需要补充真实数据库模型、迁移和 service 层实现。
+2. 当前 Docker Compose 是开发骨架，尚未完成完整联调验收。
+
+#### 验证方式
+
+通过后端 Ruff、pytest，前端 lint、build 和 npm audit 验证。
+
+## 6. 设计决策记录
+
+### 决策记录模板
+
+```text
+### ADR-编号：决策标题
+
+| 字段 | 内容 |
+|---|---|
+| 日期 | YYYY-MM-DD |
+| 状态 | accepted / rejected / superseded |
+| 背景 | 为什么需要这个决策 |
+| 决策 | 最终决定 |
+| 原因 | 选择该方案的理由 |
+| 替代方案 | 曾考虑过的其他方案 |
+| 影响 | 对系统的影响 |
+```
+
+### ADR-001：平台核心不绑定科研分析系统
+
+| 字段   | 内容                                                       |
+| ---- | -------------------------------------------------------- |
+| 日期   | 2026-XX-XX                                               |
+| 状态   | accepted                                                 |
+| 背景   | 当前已有科研分析系统可作为被测系统，但平台目标是通用质量分析与智能测试                      |
+| 决策   | 科研分析系统仅作为一个 SUT 和 testpack，不进入核心模型和核心服务硬编码               |
+| 原因   | 保持平台通用性，避免系统退化为单业务测试后台                                   |
+| 替代方案 | 直接为科研分析系统定制测试模块                                          |
+| 影响   | 需要设计 Project、Environment、TestPack、Fixture、Variable 等通用机制 |
+
+## 7. 风险与问题记录
+
+| 编号    | 日期         | 风险/问题                    | 影响        | 当前状态 | 处理方案                        |
+| ----- | ---------- | ------------------------ | --------- | ---- | --------------------------- |
+| R-001 | 2026-XX-XX | 平台可能被写成科研分析系统专用工具        | 影响泛化能力    | OPEN | 在 AGENTS.md 中禁止业务硬编码        |
+| R-002 | 2026-XX-XX | HTTP Runner 执行外部请求存在安全风险 | 可能访问非预期地址 | OPEN | 引入 ALLOWED_TEST_TARGETS 白名单 |
+| R-003 | 2026-XX-XX | AI 生成用例可能不可靠             | 影响测试资产质量  | OPEN | AI 生成用例默认 pending_review    |
+| R-004 | 2026-XX-XX | 16GB 内存同时运行多服务可能紧张       | 影响本地开发体验  | OPEN | MVP 阶段不依赖本地大模型              |
+
+## 8. 任务队列
+
+| 优先级 | 任务                  | 状态   | 依赖                         | 说明                           |
+| --- | ------------------- | ---- | -------------------------- | ---------------------------- |
+| P0  | 初始化后端项目             | DONE | 无                          | FastAPI + uv + ruff + pytest |
+| P0  | 初始化前端项目             | DONE | 无                          | React + TypeScript + Vite    |
+| P0  | 实现 Project 模块       | TODO | 后端项目骨架                     | 被测项目管理                       |
+| P0  | 实现 Environment 模块   | TODO | Project 模块                 | 测试环境管理                       |
+| P0  | 实现 OpenAPI 导入       | TODO | Project 模块                 | 接口资产导入                       |
+| P0  | 实现 TestCase 模块      | TODO | Endpoint 模块                | 测试用例管理                       |
+| P0  | 实现 HTTP Runner      | TODO | TestCase 模块                | 测试执行核心                       |
+| P1  | 实现质量看板              | TODO | TestRun/TestResult         | 质量指标展示                       |
+| P1  | 实现 Code Scan        | TODO | Project 模块                 | Ruff / pytest 扫描             |
+| P2  | 实现 Test Pack Loader | TODO | TestCase/TestSuite/Fixture | 测试包导入                        |
+| P3  | 实现 AI 用例生成          | TODO | Endpoint/TestCase          | AI 辅助测试设计                    |
+
+## 9. 每次开发完成后的记录格式
+
+每完成一个开发任务，在本节追加记录。
+
+````text
+### YYYY-MM-DD：任务名称
+
+| 字段 | 内容 |
+|---|---|
+| 状态 | DONE / CHANGED / BLOCKED |
+| 变更类型 | feature / fix / refactor / docs / test / infra / design / security |
+| 相关模块 | 模块名称 |
+| 修改文件 | 文件列表 |
+| 新增文件 | 文件列表 |
+| 删除文件 | 文件列表 |
+| 是否影响数据库 | 是 / 否 |
+| 是否影响 API | 是 / 否 |
+| 是否影响前端 | 是 / 否 |
+| 是否影响 Test Pack | 是 / 否 |
+
+#### 完成内容
+
+1. 
+2. 
+3. 
+
+#### 功能变化
+
+1. 
+2. 
+
+#### 验证结果
+
+```bash
+uv run ruff check .
+uv run pytest
+````
+
+结果：
+
+```text
+填写结果
+```
+
+#### 遗留问题
+
+1.
+2.
+
+#### 后续任务
+
+1.
+2.
+
+```
+
+## 10. Agent 更新要求
+
+Codex、Claude Code 或其他 AI Coding Agent 完成任务后，必须更新本文档。
+
+更新要求：
+
+1. 在“任务记录”中追加本次任务。
+2. 如果功能行为发生变化，在“功能变更记录”中追加变更。
+3. 如果出现设计选择，在“设计决策记录”中追加 ADR。
+4. 如果发现风险，在“风险与问题记录”中追加或更新。
+5. 如果任务完成，在“任务队列”中更新状态。
+6. 不允许伪造测试结果。
+7. 如果没有运行测试，必须明确写“未运行”，并说明原因。
+```
+
+## Agent 更新要求：WORKLOG 与 Git
+
+Codex、Claude Code 或其他 AI Coding Agent 完成任务后，必须同时更新 `docs/WORKLOG.md` 并完成 Git 提交。
+
+每次任务完成后必须执行：
+
+1. 更新 `docs/WORKLOG.md`。
+2. 记录任务名称、完成内容、影响模块、修改文件、测试结果、遗留问题。
+3. 执行 `git status` 查看变更。
+4. 执行必要检查。
+5. 使用 `git add <相关文件>` 暂存当前任务相关文件。
+6. 使用中文 commit message 提交。
+7. 在最终回复中说明提交信息、提交哈希和当前工作区状态。
+
+如果任务只修改文档，可以不运行代码测试，但必须在 WORKLOG 中写明：
+
+```text
+本次仅修改文档，未运行后端/前端测试。
+```
+
+如果由于环境问题无法运行测试，必须在 WORKLOG 中写明：
+
+```text
+测试未运行。原因：……
+```
+
+如果由于用户要求暂不提交，必须在 WORKLOG 中写明：
+
+```text
+用户要求暂不提交，本次变更未创建 Git commit。
+```
+
+禁止在未实际运行测试的情况下写“测试通过”。
+
+禁止在未实际提交的情况下声称已经提交。

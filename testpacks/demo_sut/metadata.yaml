@@ -1,0 +1,9 @@
+name: demo_sut
+version: 0.1.0
+target_type: demo_sut
+description: Test pack placeholder for a lightweight demo system under test.
+required_features:
+  - openapi
+  - crud
+  - file_upload
+  - controlled_failures

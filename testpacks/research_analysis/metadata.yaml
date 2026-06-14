@@ -1,0 +1,9 @@
+name: research_analysis
+version: 0.1.0
+target_type: research_analysis
+description: Test pack placeholder for research analysis systems.
+required_features:
+  - openapi
+  - file_upload
+  - auth_optional
+  - async_task_optional
