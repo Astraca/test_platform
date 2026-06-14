@@ -8,6 +8,7 @@ from app.api.routes_environments import router as environments_router
 from app.api.routes_health import router as health_router
 from app.api.routes_projects import router as projects_router
 from app.api.routes_test_cases import router as test_cases_router
+from app.api.routes_test_runs import router as test_runs_router
 from app.api.routes_test_suites import router as test_suites_router
 from app.core.config import get_settings
 
@@ -23,6 +24,7 @@ def create_app() -> FastAPI:
     app.include_router(endpoints_router)
     app.include_router(test_cases_router)
     app.include_router(test_suites_router)
+    app.include_router(test_runs_router)
     return app
 
 

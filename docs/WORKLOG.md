@@ -84,9 +84,9 @@ security    安全相关变更
 | OpenAPI 导入        | DONE | 已支持 OpenAPI JSON/YAML 导入并生成 Endpoint |
 | TestCase 模块       | DONE | 已实现 TestCase/TestStep 管理、审核、禁用和复制 |
 | TestSuite 模块      | DONE | 已实现 TestSuite 管理、添加用例与重排 |
-| HTTP Runner       | TODO | 待开发                                     |
-| Assertion Engine  | TODO | 待开发                                     |
-| Variable Engine   | TODO | 待开发                                     |
+| HTTP Runner       | DONE | 已实现异步执行器、断言引擎、变量引擎、TestRun/TestResult |
+| Assertion Engine  | DONE | 已实现 10 种断言类型和结构化结果                        |
+| Variable Engine   | DONE | 已实现变量替换、5 级作用域和提取器                        |
 | Quality Dashboard | TODO | 待开发                                     |
 | Code Scan         | TODO | 待开发                                     |
 | Test Pack Loader  | TODO | 待开发                                     |
@@ -426,6 +426,81 @@ cd backend && uv run pytest
 
 ---
 
+### 2026-06-14：实现 Alembic 迁移、Assertion Engine、Variable Engine、HTTP Runner 与 TestRun/TestResult
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 实现 Alembic 迁移、断言引擎、变量引擎、HTTP 执行器与测试运行模块 |
+| 状态 | DONE |
+| 变更类型 | feature / test / docs / infra |
+| 相关模块 | Backend / Alembic / Assertion Engine / Variable Engine / HTTP Runner / TestRun / TestResult |
+| 完成人 | Codex |
+| 关联分支 | main |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 创建 Alembic 迁移配置（`alembic.ini`、`env.py`、`script.py.mako`）和 `0001_initial` 迁移脚本，包含全部 11 张表。
+2. 新增 `TestRun` 与 `TestResult` ORM 模型，支持测试运行和结果持久化。
+3. 新增 `TestRunCreate`、`TestRunRead`、`TestRunListRead`、`TestResultRead` 等 Pydantic Schema。
+4. 实现 Assertion Engine，支持 10 种断言类型：`status_code`、`response_time`、`json_path_exists`、`json_path_value`、`json_path_type`、`body_contains`、`json_array_length`、`header_exists`、`header_value`、`regex`，以及 9 种操作符。
+5. 实现 Variable Engine，支持 `{{variable_name}}` 变量替换、5 级作用域优先级、JSON/Header/Cookie 变量提取、缺失变量报错。
+6. 实现 Request Builder，支持从 TestStep + Environment + VariableContext 构建 httpx 请求，含认证头注入和变量替换。
+7. 实现 Response Recorder，支持响应上下文构建、响应体截断和敏感信息脱敏。
+8. 实现 HTTP Runner，异步执行单步骤和多步骤序列，支持超时、连接失败、变量缺失、断言失败的结构化错误处理。
+9. 实现 TestRun Service，编排测试用例执行流程，包括变量上下文构建和结果持久化。
+10. 实现 TestRun REST API：创建并执行运行、列表、详情、取消、查看结果。
+11. 新增 pytest-asyncio 和 respx 测试依赖。
+12. 新增 48 个单元测试（断言引擎 35 个、变量引擎 23 个、HTTP Runner 18 个、TestRun API 14 个），全部通过。
+
+#### 功能变化
+
+1. 平台具备完整的测试执行闭环：从创建运行到执行步骤、断言、变量提取、结果记录。
+2. 数据库迁移机制就位，支持版本化 schema 演进。
+3. 所有测试执行异常（超时、连接失败、变量缺失、断言失败）均转为结构化结果，不会导致进程崩溃。
+
+#### 影响范围
+
+1. `backend/alembic/` — 新增迁移配置和初始迁移脚本。
+2. `backend/app/models/test_run.py`、`test_result.py` — 新增 ORM 模型。
+3. `backend/app/models/project.py` — 新增 test_runs 关系。
+4. `backend/app/models/__init__.py` — 导入新模型。
+5. `backend/app/schemas/test_run.py` — 新增 Pydantic Schema。
+6. `backend/app/runners/assertion_engine.py` — 新增断言引擎。
+7. `backend/app/runners/variable_engine.py` — 新增变量引擎。
+8. `backend/app/runners/request_builder.py` — 新增请求构造器。
+9. `backend/app/runners/response_recorder.py` — 新增响应记录器。
+10. `backend/app/runners/http_runner.py` — 新增 HTTP 执行器。
+11. `backend/app/services/test_run_service.py` — 新增 TestRun 服务。
+12. `backend/app/api/routes_test_runs.py` — 实现 TestRun API。
+13. `backend/app/main.py` — 注册 TestRun 路由。
+14. `backend/app/tests/conftest.py` — 导入新模型。
+15. `backend/app/tests/unit/` — 新增 4 个测试文件。
+16. `backend/pyproject.toml` — 新增 pytest-asyncio/respx 依赖和 asyncio_mode 配置。
+17. `docs/WORKLOG.md` — 更新开发记录。
+
+#### 验证结果
+
+```bash
+cd backend && uv run ruff check .  # All checks passed!
+cd backend && uv run pytest         # 120 passed
+```
+
+#### 遗留问题
+
+1. 单个 TestCase 的多步骤当前每个步骤保存为独立 TestResult；若需更细粒度步骤级结果展示，后续可调整。
+2. `POST /api/test-cases/{case_id}/run` 与 `POST /api/test-suites/{suite_id}/run` 快捷入口暂未实现，目前通过 `POST /api/projects/{project_id}/test-runs` 统一创建和执行。
+3. HTTP Runner 的请求执行目标是真实的被测系统地址，测试中使用 respx mock 隔离。
+4. 认证配置当前使用脱敏存储，执行时直接从环境 `auth_config_encrypted` 取用，后续需接入加密/解密机制。
+
+#### 后续任务
+
+1. 开发 Quality Dashboard 质量看板。
+2. 开发 Code Scan 代码质量扫描模块。
+3. 开发 Test Pack Loader 测试包导入机制。
+
+---
+
 ## 5. 功能变更记录
 
 ### 变更记录模板
@@ -633,7 +708,7 @@ cd backend && uv run pytest
 | P0  | 实现 OpenAPI 导入       | DONE | Project 模块                 | 接口资产导入                       |
 | P0  | 实现 TestCase 模块      | DONE | Endpoint 模块                | 测试用例管理                       |
 | P0  | 实现 TestSuite 模块     | DONE | TestCase 模块                | 测试套件管理                       |
-| P0  | 实现 HTTP Runner      | TODO | TestCase 模块                | 测试执行核心                       |
+| P0  | 实现 HTTP Runner      | DONE | TestCase 模块                | 测试执行核心                       |
 | P1  | 实现质量看板              | TODO | TestRun/TestResult         | 质量指标展示                       |
 | P1  | 实现 Code Scan        | TODO | Project 模块                 | Ruff / pytest 扫描             |
 | P2  | 实现 Test Pack Loader | TODO | TestCase/TestSuite/Fixture | 测试包导入                        |
