@@ -215,11 +215,15 @@ export function EndpointSchemaEditModal({ endpoint, open, onClose, onSaved }: Pr
       ),
     },
     { title: "", width: 50,
-      render: (_: unknown, r: FieldRow) => (
-        <Popconfirm title="删除？" onConfirm={() => deleteRow(rows, setRows, r.key)}>
-          <Button size="small" danger icon={<DeleteOutlined />} />
-        </Popconfirm>
-      ),
+      render: (_: unknown, r: FieldRow) =>
+        r.name.trim() ? (
+          <Popconfirm title="删除？" onConfirm={() => deleteRow(rows, setRows, r.key)}>
+            <Button size="small" danger icon={<DeleteOutlined />} />
+          </Popconfirm>
+        ) : (
+          <Button size="small" danger icon={<DeleteOutlined />}
+            onClick={() => deleteRow(rows, setRows, r.key)} />
+        ),
     },
   ];
 
@@ -243,14 +247,26 @@ export function EndpointSchemaEditModal({ endpoint, open, onClose, onSaved }: Pr
   );
 
   return (
-    <Modal title={`编辑 Schema — ${endpoint.method} ${endpoint.path}`}
-      open={open} onOk={handleSave} onCancel={onClose}
+    <Modal title="编辑 Schema" open={open} onOk={handleSave} onCancel={onClose}
       okText="保存" cancelText="取消" confirmLoading={saving}
       destroyOnClose width={860}>
+      <div style={{ marginBottom: 16, display: "flex", gap: 8, alignItems: "center" }}>
+        <code style={{ background: methodColor(endpoint.method), color: "#fff", padding: "3px 10px", borderRadius: 6, fontWeight: 700, fontSize: 13 }}>
+          {endpoint.method}
+        </code>
+        <code style={{ background: "#f0edff", color: "#6F5ED6", padding: "3px 10px", borderRadius: 6, fontSize: 13 }}>
+          {endpoint.path}
+        </code>
+      </div>
       <Tabs items={[
-        { key: "request", label: "Request Schema", children: tabContent(reqRows, setReqRows) },
-        { key: "response", label: "Response Schema", children: tabContent(respRows, setRespRows) },
+        { key: "request", label: "请求 Schema", children: tabContent(reqRows, setReqRows) },
+        { key: "response", label: "响应 Schema", children: tabContent(respRows, setRespRows) },
       ]} />
     </Modal>
   );
+
+function methodColor(m: string): string {
+  const map: Record<string, string> = { GET: "#059669", POST: "#3b82f6", PUT: "#d97706", PATCH: "#8b5cf6", DELETE: "#ef4444" };
+  return map[m] || "#6b7280";
+}
 }

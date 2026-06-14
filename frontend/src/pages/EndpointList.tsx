@@ -309,7 +309,11 @@ export function EndpointList() {
                   </span>
                 ),
               },
-              { title: "方法", dataIndex: "method", width: 70, sorter: (a: Endpoint, b: Endpoint) => a.method.localeCompare(b.method), render: (v: string) => <code style={{ color: "#6F5ED6", fontWeight: 600 }}>{v}</code> },
+              { title: "方法", dataIndex: "method", width: 70, sorter: (a: Endpoint, b: Endpoint) => a.method.localeCompare(b.method),
+                render: (v: string) => {
+                  const cmap: Record<string, string> = { GET: "#059669", POST: "#3b82f6", PUT: "#d97706", PATCH: "#8b5cf6", DELETE: "#ef4444" };
+                  return <code style={{ background: cmap[v] || "#6b7280", color: "#fff", padding: "2px 8px", borderRadius: 4, fontWeight: 700, fontSize: 12 }}>{v}</code>;
+                } },
               { title: "路径", dataIndex: "path", sorter: (a: Endpoint, b: Endpoint) => a.path.localeCompare(b.path), render: (v: string) => <code>{v}</code> },
               { title: "摘要", dataIndex: "summary", width: 200, render: (v: string | null) => v || "-" },
               { title: "标签", dataIndex: "tags", width: 140, render: (v: string[]) => (v || []).join(", ") || "-" },
