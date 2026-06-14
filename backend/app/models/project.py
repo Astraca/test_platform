@@ -1,0 +1,41 @@
+"""Project ORM model."""
+
+from datetime import UTC, datetime
+
+from sqlalchemy import DateTime, String, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+
+
+def utc_now() -> datetime:
+    """Return the current UTC datetime."""
+    return datetime.now(UTC)
+
+
+class Project(Base):
+    """A system under test managed by the platform."""
+
+    __tablename__ = "projects"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False, unique=True, index=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    project_type: Mapped[str] = mapped_column(String(50), nullable=False, default="generic_api")
+    repo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    backend_base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    frontend_base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
+    )
+
+    environments: Mapped[list["Environment"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
+
+
+from app.models.environment import Environment  # noqa: E402

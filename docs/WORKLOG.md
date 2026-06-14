@@ -79,8 +79,8 @@ security    安全相关变更
 | AGENTS.md         | DONE | 已定义 AI Coding Agent 开发规则                |
 | 后端项目骨架            | DONE | 已初始化 FastAPI + uv + Ruff + pytest，并提供 health check |
 | 前端项目骨架            | DONE | 已初始化 Vite + React + TypeScript，并提供健康检查入口 |
-| Project 模块        | TODO | 待开发                                     |
-| Environment 模块    | TODO | 待开发                                     |
+| Project 模块        | DONE | 已实现通用 Project CRUD API 与 overview 占位统计 |
+| Environment 模块    | DONE | 已实现 Environment CRUD、默认环境切换与认证配置脱敏 |
 | OpenAPI 导入        | TODO | 待开发                                     |
 | TestCase 模块       | TODO | 待开发                                     |
 | TestSuite 模块      | TODO | 待开发                                     |
@@ -220,6 +220,74 @@ npm audit 结果：found 0 vulnerabilities。
 
 ---
 
+### 2026-06-14：实现 Project 与 Environment 管理模块
+
+| 字段   | 内容                              |
+| ---- | ------------------------------- |
+| 任务名称 | 实现 Project 与 Environment 后端管理 API |
+| 状态   | DONE                            |
+| 变更类型 | feature / test / docs           |
+| 相关模块 | backend / Project / Environment / docs |
+| 完成人  | Codex                           |
+| 关联分支 | main                            |
+| 关联提交 | 本次提交后在最终回复说明                      |
+
+#### 完成内容
+
+1. 新增 SQLAlchemy `Project` 与 `Environment` ORM 模型。
+2. 新增数据库 `Base`、engine、session 与 FastAPI 数据库依赖。
+3. 新增 Project 创建、列表、详情、更新、删除和 overview API。
+4. 新增 Environment 创建、列表、详情、更新、删除和 set-default API。
+5. Environment 认证配置仅接收写入，入库存储与响应展示均使用脱敏值。
+6. 新增 Project 与 Environment API 单元测试，使用内存 SQLite 隔离测试数据库。
+
+#### 功能变化
+
+1. 平台开始支持登记和维护多个通用被测项目。
+2. 每个项目可以维护多个测试环境，并保证同一项目只有一个默认环境。
+3. 认证配置不在数据库和 API 响应中明文保存或返回。
+
+#### 影响范围
+
+1. `backend/app/models/`。
+2. `backend/app/schemas/`。
+3. `backend/app/services/`。
+4. `backend/app/api/routes_projects.py`。
+5. `backend/app/api/routes_environments.py`。
+6. `backend/app/db/`。
+7. `backend/app/tests/`。
+8. `docs/WORKLOG.md`。
+
+#### 测试情况
+
+已运行：
+
+```bash
+cd backend && uv run ruff check .
+cd backend && uv run pytest
+```
+
+结果：
+
+```text
+后端 Ruff 通过。
+后端 pytest 通过：5 passed，存在 FastAPI/TestClient 依赖链 deprecation warning。
+```
+
+#### 遗留问题
+
+1. 当前数据库迁移文件尚未创建，后续需要接入 Alembic migration。
+2. Project overview 仅提供环境数量，占位等待 TestRun、QualityMetric 等模块接入。
+3. 认证配置字段名保留为 `auth_config_encrypted`，当前存储脱敏值，后续需要接入真实加密机制。
+
+#### 后续动作
+
+1. 接入 Alembic 并生成 Project、Environment 初始迁移。
+2. 开发 OpenAPI 导入与 Endpoint 管理模块。
+3. 开发前端 Project 列表与 Environment 配置页面。
+
+---
+
 ## 5. 功能变更记录
 
 ### 变更记录模板
@@ -285,6 +353,36 @@ npm audit 结果：found 0 vulnerabilities。
 
 通过后端 Ruff、pytest，前端 lint、build 和 npm audit 验证。
 
+### 2026-06-14：新增 Project 与 Environment 后端 API
+
+| 字段 | 内容 |
+|---|---|
+| 变更类型 | feature / test / docs |
+| 影响模块 | Backend / Project / Environment |
+| 变更原因 | MVP 需要先具备被测项目登记和测试环境配置能力 |
+| 变更前行为 | 后端仅有 `/health`，没有项目和环境管理能力 |
+| 变更后行为 | 支持 Project CRUD、Environment CRUD、默认环境切换和认证配置脱敏响应 |
+| 是否影响数据库 | 是，新增 ORM 模型，未新增迁移文件 |
+| 是否影响 API | 是，新增 Project 与 Environment REST API |
+| 是否影响前端 | 否 |
+| 是否影响 Test Pack | 否 |
+| 是否需要迁移 | 是，后续需补 Alembic 迁移 |
+| 是否更新测试 | 是，新增后端 API 单元测试 |
+| 是否更新文档 | 是，更新 WORKLOG |
+
+#### 详细说明
+
+新增通用项目和环境管理后端能力。`project_type` 仅作为展示和模板推荐字段，不参与核心逻辑分支。Environment 的 `auth_config` 请求字段会脱敏后存入后端存储字段，响应只返回脱敏后的 `auth_config_masked`。
+
+#### 风险
+
+1. 尚未接入 Alembic，真实 PostgreSQL 初始化仍需迁移支持。
+2. 认证配置当前仅脱敏存储，后续需要接入可用于执行器取用的加密或密钥管理。
+
+#### 验证方式
+
+通过后端 Ruff 与 pytest 验证，覆盖 Project CRUD、重复名称冲突、Environment 默认环境切换、认证配置脱敏和缺失项目错误处理。
+
 ## 6. 设计决策记录
 
 ### 决策记录模板
@@ -330,8 +428,8 @@ npm audit 结果：found 0 vulnerabilities。
 | --- | ------------------- | ---- | -------------------------- | ---------------------------- |
 | P0  | 初始化后端项目             | DONE | 无                          | FastAPI + uv + ruff + pytest |
 | P0  | 初始化前端项目             | DONE | 无                          | React + TypeScript + Vite    |
-| P0  | 实现 Project 模块       | TODO | 后端项目骨架                     | 被测项目管理                       |
-| P0  | 实现 Environment 模块   | TODO | Project 模块                 | 测试环境管理                       |
+| P0  | 实现 Project 模块       | DONE | 后端项目骨架                     | 被测项目管理                       |
+| P0  | 实现 Environment 模块   | DONE | Project 模块                 | 测试环境管理                       |
 | P0  | 实现 OpenAPI 导入       | TODO | Project 模块                 | 接口资产导入                       |
 | P0  | 实现 TestCase 模块      | TODO | Endpoint 模块                | 测试用例管理                       |
 | P0  | 实现 HTTP Runner      | TODO | TestCase 模块                | 测试执行核心                       |
