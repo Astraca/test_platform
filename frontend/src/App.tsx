@@ -39,6 +39,7 @@ export function App() {
               <Route path="/projects/:projectId/testpacks" element={<TestPackList />} />
               <Route path="/projects/:projectId/ai" element={<AiRecordList />} />
             </Route>
+            <Route path="*" element={<Navigate to="/projects" replace />} />
           </Routes>
         </BrowserRouter>
       </AntApp>

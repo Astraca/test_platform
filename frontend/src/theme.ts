@@ -1,22 +1,22 @@
-/** Purple neumorphic theme tokens for Ant Design. */
+/** Purple theme tokens — Ant Design ConfigProvider */
 
 import type { ThemeConfig } from "antd";
 
 export const themeConfig: ThemeConfig = {
   token: {
-    colorPrimary: "#7c3aed",
-    colorSuccess: "#10b981",
+    colorPrimary: "#9B8AE8",
+    colorSuccess: "#16a34a",
     colorWarning: "#f59e0b",
     colorError: "#ef4444",
-    colorInfo: "#6366f1",
-    borderRadius: 10,
+    colorInfo: "#705eb7",
+    borderRadius: 12,
     fontFamily:
-      'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    colorBgContainer: "#f5f3ff",
-    colorBgLayout: "#ede9fe",
-    colorBorder: "#ddd6fe",
-    colorText: "#2e1065",
-    colorTextSecondary: "#7c3aed",
+      "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif",
+    colorBgContainer: "#ffffff",
+    colorBgLayout: "#f7f9fc",
+    colorBorder: "#e2e8f0",
+    colorText: "#0f172a",
+    colorTextSecondary: "#64748b",
   },
   components: {
     Button: {
@@ -30,7 +30,7 @@ export const themeConfig: ThemeConfig = {
     },
     Table: {
       borderRadiusLG: 12,
-      headerBg: "#f5f3ff",
+      headerBg: "#f8e8ff",
     },
     Input: {
       borderRadius: 8,
@@ -42,6 +42,9 @@ export const themeConfig: ThemeConfig = {
     },
     Tag: {
       borderRadiusSM: 6,
+    },
+    Menu: {
+      itemBorderRadius: 8,
     },
   },
 };
