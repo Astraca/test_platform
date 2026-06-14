@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Table, Select, Button, Space, Modal, Input, Checkbox, Popconfirm, message } from "antd";
-import type { CheckboxChangeEvent } from "antd/es/checkbox";
-import { ImportOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
+import { Table, Select, Button, Space, Modal, Input, Popconfirm, message } from "antd";
+import { ImportOutlined, EditOutlined, DeleteOutlined, CheckCircleFilled, CloseCircleFilled } from "@ant-design/icons";
 import { listEndpoints, importApiSpec, updateEndpoint, deleteEndpoint } from "../api/endpoints";
 import type { Endpoint } from "../types/models";
 import { Loading, ErrorBlock, Empty } from "../components";
@@ -19,8 +18,8 @@ export function EndpointList() {
   const [showImport, setShowImport] = useState(false);
   const [specContent, setSpecContent] = useState("");
 
-  // selection
-  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  // batch state
+  const [batchLoading, setBatchLoading] = useState(false);
 
   // edit modal
   const [editOpen, setEditOpen] = useState(false);
@@ -47,18 +46,21 @@ export function EndpointList() {
 
   const handleToggleEnable = async (ep: Endpoint, checked: boolean) => {
     await updateEndpoint(ep.id, { enabled: checked });
-    message.success(`${ep.method} ${ep.path} 已${checked ? "启用" : "禁用"}`);
+    message.info(`${ep.method} ${ep.path} 已${checked ? "启用" : "禁用"}`, 2);
     load();
   };
 
-  const handleToggleAll = (e: CheckboxChangeEvent) => {
+  const handleEnableAll = async (enable: boolean) => {
     if (!data) return;
-    const ids = e.target.checked ? data.map((ep) => ep.id) : [];
-    setSelectedIds(ids);
+    setBatchLoading(true);
+    const targets = data.filter((ep) => ep.enabled !== enable);
+    for (const ep of targets) {
+      await updateEndpoint(ep.id, { enabled: enable });
+    }
+    setBatchLoading(false);
+    message.info(enable ? `已启用全部 ${targets.length} 个接口` : `已禁用全部 ${targets.length} 个接口`, 3);
+    load();
   };
-
-  const allChecked = data ? data.length > 0 && selectedIds.length === data.length : false;
-  const indeterminate = data ? selectedIds.length > 0 && selectedIds.length < data.length : false;
 
   // ── edit ──
 
@@ -118,11 +120,25 @@ export function EndpointList() {
             pagination={{ defaultPageSize: 10, pageSizeOptions: [5, 10, 15], showSizeChanger: true }}
             columns={[
               {
-                title: <Checkbox checked={allChecked} indeterminate={indeterminate} onChange={handleToggleAll} />,
-                width: 50,
+                title: (
+                  <Space size={4}>
+                    <Button size="small" type="link" loading={batchLoading}
+                      onClick={() => handleEnableAll(true)} style={{ padding: 0, fontSize: 12 }}>
+                      全部启用
+                    </Button>
+                    <Button size="small" type="link" danger
+                      onClick={() => handleEnableAll(false)} style={{ padding: 0, fontSize: 12 }}>
+                      全部禁用
+                    </Button>
+                  </Space>
+                ),
+                width: 140,
                 render: (_, r) => (
-                  <span onClick={() => handleToggleEnable(r, !r.enabled)} style={{ cursor: "pointer", fontSize: 16, userSelect: "none" }}>
-                    {r.enabled ? <span style={{ color: "#5BB98C" }}>✔</span> : <span style={{ color: "#E76F7A" }}>✘</span>}
+                  <span onClick={() => handleToggleEnable(r, !r.enabled)} style={{ cursor: "pointer", fontSize: 18 }}>
+                    {r.enabled
+                      ? <CheckCircleFilled style={{ color: "#5BB98C" }} />
+                      : <CloseCircleFilled style={{ color: "#E76F7A" }} />
+                    }
                   </span>
                 ),
               },
