@@ -167,30 +167,51 @@ export function EndpointList() {
           <h1 className="page-title">接口资产</h1>
           <p className="page-subtitle">被测系统的 API 接口列表。导入 OpenAPI 文档可自动生成接口资产。</p>
         </div>
-        <Button type="primary" icon={<ImportOutlined />} onClick={() => setImportOpen(true)}>导入 OpenAPI</Button>
+        <Space>
+          <a href={TEMPLATE_URL(pid, "json")} download>
+            <Button size="small" icon={<DownloadOutlined />}>JSON 模板</Button>
+          </a>
+          <a href={TEMPLATE_URL(pid, "yaml")} download>
+            <Button size="small" icon={<DownloadOutlined />}>YAML 模板</Button>
+          </a>
+          <Button type="primary" icon={<ImportOutlined />} onClick={() => setImportOpen(true)}>导入 OpenAPI</Button>
+        </Space>
       </div>
 
       {/* Import Modal */}
       <Modal title="导入 OpenAPI 接口文档" open={importOpen}
         onCancel={() => { setImportOpen(false); setPreview(null); }}
         footer={null} destroyOnClose width={960}>
-        {/* templates */}
-        <div style={{ marginBottom: 12 }}>
-          <Space wrap>
-            <span style={{ fontSize: 13, color: "#6D6780" }}>下载模板：</span>
-            <a href={TEMPLATE_URL(pid, "json")} download>
-              <Button size="small" type="primary" icon={<DownloadOutlined />}>JSON</Button>
-            </a>
-            <a href={TEMPLATE_URL(pid, "yaml")} download>
-              <Button size="small" type="primary" icon={<DownloadOutlined />}>YAML</Button>
-            </a>
-          </Space>
-        </div>
 
-        {/* upload + format selector */}
-        <div className="soft-toolbar" style={{ marginBottom: 12 }}>
-          <Space wrap>
-            <Upload accept=".json,.yaml,.yml" showUploadList={false}
+        {/* toolbar */}
+        <div style={{ display: "flex", gap: 12, marginBottom: 12, alignItems: "flex-start" }}>
+          {/* left: format badges + actions */}
+          <div style={{ flex: 3 }}>
+            <div style={{ marginBottom: 8, display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+              <code style={{ background: specLang === "json" ? "#fef3c7" : "#dcfce7", color: specLang === "json" ? "#92400e" : "#166534", padding: "3px 10px", borderRadius: 6, fontWeight: 600, fontSize: 13 }}>
+                {specLang.toUpperCase()}
+              </code>
+              {fileName && <code style={{ background: "#f0edff", color: "#6F5ED6", padding: "3px 10px", borderRadius: 6, fontSize: 13 }}>{fileName}</code>}
+              <Select value={specLang} onChange={(v) => setSpecLang(v)} size="small" style={{ width: 80 }}
+                options={[{ value: "json", label: "JSON" }, { value: "yaml", label: "YAML" }]} />
+            </div>
+            <Space wrap>
+              <Button size="small" icon={<FormatPainterOutlined />} onClick={handleFormat}>格式化</Button>
+              <Button size="small" icon={<ClearOutlined />}
+                onClick={() => { setSpecContent(""); setFileName(""); setPreview(null); }}>清空</Button>
+              <Button size="small" type="primary" icon={<EyeOutlined />} onClick={handlePreview} loading={previewLoading}>解析预览</Button>
+              {preview && (
+                <Button size="small" onClick={() => setPreview(null)}>返回编辑</Button>
+              )}
+            </Space>
+          </div>
+
+          {/* right: compact upload dragger */}
+          <div style={{ flex: 1, minWidth: 180 }}>
+            <Upload.Dragger
+              accept=".json,.yaml,.yml"
+              showUploadList={false}
+              style={{ padding: "10px 8px" }}
               beforeUpload={(file) => {
                 if (specContent.trim()) {
                   Modal.confirm({
@@ -204,21 +225,18 @@ export function EndpointList() {
                 }
                 return false;
               }}>
-              <Button icon={<UploadOutlined />}>上传文件</Button>
-            </Upload>
-            <Select value={specLang} onChange={(v) => setSpecLang(v)} style={{ width: 90 }}
-              options={[{ value: "json", label: "JSON" }, { value: "yaml", label: "YAML" }]} />
-            {fileName && <span style={{ fontSize: 12, color: "#6D6780" }}>{fileName}</span>}
-            <Button icon={<FormatPainterOutlined />} onClick={handleFormat}>格式化</Button>
-            <Button icon={<ClearOutlined />} onClick={() => { setSpecContent(""); setFileName(""); setPreview(null); }}>清空</Button>
-            <Button type="primary" icon={<EyeOutlined />} onClick={handlePreview} loading={previewLoading}>解析预览</Button>
-          </Space>
+              <UploadOutlined style={{ fontSize: 18, color: "#9B8AE8", opacity: 0.6 }} />
+              <p style={{ fontSize: 11, color: "#6D6780", margin: "4px 0 0" }}>拖曳或点击上传</p>
+            </Upload.Dragger>
+          </div>
         </div>
 
-        {/* Monaco editor */}
-        <div style={{ marginBottom: 12 }}>
-          <OpenApiCodeEditor value={specContent} language={specLang} onChange={setSpecContent} height={320} />
-        </div>
+        {/* Monaco editor (hidden when previewing) */}
+        {!preview && (
+          <div style={{ marginBottom: 12 }}>
+            <OpenApiCodeEditor value={specContent} language={specLang} onChange={setSpecContent} height={320} />
+          </div>
+        )}
 
         {/* Preview table */}
         {preview && (
@@ -235,17 +253,14 @@ export function EndpointList() {
             />
           </div>
         )}
-        {!preview && specContent && (
-          <p className="muted" style={{ textAlign: "center", padding: 12 }}>点击"解析预览"查看接口列表</p>
-        )}
-        {!specContent && (
-          <p className="muted" style={{ textAlign: "center", padding: 12 }}>上传文件或粘贴 OpenAPI 内容</p>
+        {!preview && !specContent && (
+          <p className="muted" style={{ textAlign: "center", padding: 12 }}>上传文件或粘贴 OpenAPI 内容到编辑器中</p>
         )}
 
         {/* Import button */}
         <div style={{ display: "flex", justifyContent: "flex-end" }}>
           <Button type="primary" onClick={handleImport} loading={importing}
-            disabled={!preview && !specContent}>
+            disabled={!preview}>
             确认导入
           </Button>
         </div>
