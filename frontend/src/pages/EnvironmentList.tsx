@@ -41,7 +41,9 @@ function MaskedAuthCell({ env }: { env: Environment }) {
   const text = entries.map(([k, v]) => `${k}: ${truncate(String(v))}`).join("，");
   return (
     <Tooltip title={entries.map(([k, v]) => `${k}: ${v}`).join("\n")}>
-      <code style={{ fontSize: 12, cursor: "default" }}>{truncate(text, 28)}</code>
+      <span style={{ fontSize: 12, fontFamily: "var(--font)", color: "#6F5ED6", cursor: "default" }}>
+        {truncate(text, 28)}
+      </span>
     </Tooltip>
   );
 }
