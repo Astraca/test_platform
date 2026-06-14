@@ -78,9 +78,7 @@ def quality_test_cases(
             name="step",
             method="GET",
             path=quality_endpoints[i].path,
-            assertions=[
-                {"type": "status_code", "operator": "eq", "expected": 200}
-            ],
+            assertions=[{"type": "status_code", "operator": "eq", "expected": 200}],
             created_at=datetime.now(UTC),
             updated_at=datetime.now(UTC),
         )

@@ -19,9 +19,7 @@ DbSession = Annotated[Session, Depends(get_db_session)]
     response_model=TestCaseRead,
     status_code=status.HTTP_201_CREATED,
 )
-def create_test_case(
-    project_id: int, payload: TestCaseCreate, db: DbSession
-) -> TestCaseRead:
+def create_test_case(project_id: int, payload: TestCaseCreate, db: DbSession) -> TestCaseRead:
     """Create a test case."""
     if project_service.get_project(db, project_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
@@ -61,9 +59,7 @@ def get_test_case(case_id: int, db: DbSession) -> TestCaseRead:
 
 
 @router.put("/test-cases/{case_id}", response_model=TestCaseRead)
-def update_test_case(
-    case_id: int, payload: TestCaseUpdate, db: DbSession
-) -> TestCaseRead:
+def update_test_case(case_id: int, payload: TestCaseUpdate, db: DbSession) -> TestCaseRead:
     """Update a test case."""
     test_case = test_case_service.get_test_case(db, case_id)
     if test_case is None:

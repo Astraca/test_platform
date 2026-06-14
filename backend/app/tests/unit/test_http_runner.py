@@ -117,9 +117,7 @@ async def test_execute_step_with_variable_substitution(respx_mock: respx.MockRou
 @pytest.mark.asyncio
 async def test_execute_step_post_with_body(respx_mock: respx.MockRouter):
     """POST request with JSON body."""
-    respx_mock.post("http://test.local/api/items").mock(
-        return_value=Response(201, json={"id": 10})
-    )
+    respx_mock.post("http://test.local/api/items").mock(return_value=Response(201, json={"id": 10}))
 
     step = _make_step(
         name="create item",
@@ -141,9 +139,7 @@ async def test_execute_step_post_with_body(respx_mock: respx.MockRouter):
 @pytest.mark.asyncio
 async def test_execute_step_assertion_failed(respx_mock: respx.MockRouter):
     """Step returns 200 but assertion expects 201."""
-    respx_mock.get("http://test.local/api/test").mock(
-        return_value=Response(200, json={})
-    )
+    respx_mock.get("http://test.local/api/test").mock(return_value=Response(200, json={}))
 
     step = _make_step(
         assertions=[{"type": "status_code", "operator": "eq", "expected": 201}],
@@ -327,9 +323,7 @@ async def test_execute_step_truncates_large_body(respx_mock: respx.MockRouter, m
     monkeypatch.setattr("app.runners.http_runner.get_settings", lambda: mock_settings)
 
     large_data = {"key": "x" * 500}
-    respx_mock.get("http://test.local/api/large").mock(
-        return_value=Response(200, json=large_data)
-    )
+    respx_mock.get("http://test.local/api/large").mock(return_value=Response(200, json=large_data))
 
     step = _make_step(path="/api/large")
     env = _make_environment()

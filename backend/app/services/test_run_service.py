@@ -154,11 +154,7 @@ async def execute_test_run(
 
 def list_test_runs(db: Session, project_id: int) -> list[TestRun]:
     """List test runs for a project."""
-    statement = (
-        select(TestRun)
-        .where(TestRun.project_id == project_id)
-        .order_by(TestRun.id.desc())
-    )
+    statement = select(TestRun).where(TestRun.project_id == project_id).order_by(TestRun.id.desc())
     return list(db.scalars(statement).unique().all())
 
 
@@ -179,11 +175,7 @@ def cancel_test_run(db: Session, run: TestRun) -> TestRun:
 
 def get_run_results(db: Session, run_id: int) -> list[TestResult]:
     """Return all results for a test run."""
-    statement = (
-        select(TestResult)
-        .where(TestResult.test_run_id == run_id)
-        .order_by(TestResult.id)
-    )
+    statement = select(TestResult).where(TestResult.test_run_id == run_id).order_by(TestResult.id)
     return list(db.scalars(statement).all())
 
 

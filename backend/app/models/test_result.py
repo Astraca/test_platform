@@ -31,28 +31,18 @@ class TestResult(Base):
         index=True,
     )
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="pending")
-    request_snapshot: Mapped[dict[str, Any] | None] = mapped_column(
-        JSON, nullable=True
-    )
+    request_snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     response_status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    response_headers: Mapped[dict[str, Any] | None] = mapped_column(
-        JSON, nullable=True
-    )
+    response_headers: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     response_body_truncated: Mapped[str | None] = mapped_column(Text, nullable=True)
     response_time_ms: Mapped[float | None] = mapped_column(Float, nullable=True)
     assertion_results: Mapped[list[dict[str, Any]]] = mapped_column(
         JSON, nullable=False, default=list
     )
-    extracted_variables: Mapped[dict[str, Any]] = mapped_column(
-        JSON, nullable=False, default=dict
-    )
+    extracted_variables: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    started_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    finished_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     test_run: Mapped["TestRun"] = relationship(back_populates="results")
     test_case: Mapped["TestCase | None"] = relationship()

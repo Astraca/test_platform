@@ -131,9 +131,7 @@ def read_mapping(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
-def build_request_schema(
-    operation: dict[str, Any], path_parameters: Any
-) -> dict[str, Any]:
+def build_request_schema(operation: dict[str, Any], path_parameters: Any) -> dict[str, Any]:
     """Build a compact request schema snapshot from an operation."""
     parameters: list[Any] = []
     if isinstance(path_parameters, list):

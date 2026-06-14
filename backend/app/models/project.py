@@ -64,8 +64,13 @@ class Project(Base):
         back_populates="project",
         cascade="all, delete-orphan",
     )
+    ai_records: Mapped[list["AiRecord"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
 
 
+from app.models.ai_record import AiRecord  # noqa: E402
 from app.models.api_spec import ApiSpec  # noqa: E402
 from app.models.code_scan import CodeScanRun  # noqa: E402
 from app.models.endpoint import Endpoint  # noqa: E402

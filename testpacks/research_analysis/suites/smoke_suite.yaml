@@ -1,0 +1,8 @@
+name: Smoke test suite
+description: Basic smoke tests for research analysis system
+tags:
+  - smoke
+  - research_analysis
+cases:
+  - Upload classification dataset
+  - Train classification model

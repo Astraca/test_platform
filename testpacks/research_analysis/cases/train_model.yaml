@@ -1,0 +1,24 @@
+name: Train classification model
+case_type: api
+priority: P1
+tags:
+  - training
+  - model
+description: Trigger a model training task
+steps:
+  - name: Start training
+    method: POST
+    path: /api/models/train
+    request_body:
+      dataset_id: "{{dataset_id}}"
+      model_type: random_forest
+    assertions:
+      - type: status_code
+        operator: eq
+        expected: 200
+      - type: json_path_exists
+        path: $.data.task_id
+    extractors:
+      - name: training_task_id
+        source: json
+        path: $.data.task_id

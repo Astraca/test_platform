@@ -4,6 +4,7 @@ Revision ID: 0002_add_quality_code_scan
 Revises: 0001_initial
 Create Date: 2026-06-14
 """
+
 from collections.abc import Sequence
 
 import sqlalchemy as sa

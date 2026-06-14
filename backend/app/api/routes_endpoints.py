@@ -45,9 +45,7 @@ def get_endpoint(endpoint_id: int, db: DbSession) -> EndpointRead:
 
 
 @router.put("/endpoints/{endpoint_id}", response_model=EndpointRead)
-def update_endpoint(
-    endpoint_id: int, payload: EndpointUpdate, db: DbSession
-) -> EndpointRead:
+def update_endpoint(endpoint_id: int, payload: EndpointUpdate, db: DbSession) -> EndpointRead:
     """Update an endpoint."""
     endpoint = endpoint_service.get_endpoint(db, endpoint_id)
     if endpoint is None:
@@ -60,9 +58,7 @@ def update_endpoint(
     response_model=EndpointRead,
     status_code=status.HTTP_201_CREATED,
 )
-def create_manual_endpoint(
-    project_id: int, payload: EndpointCreate, db: DbSession
-) -> EndpointRead:
+def create_manual_endpoint(project_id: int, payload: EndpointCreate, db: DbSession) -> EndpointRead:
     """Create a manual endpoint."""
     if project_service.get_project(db, project_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")

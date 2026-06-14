@@ -2,6 +2,7 @@
 
 from fastapi import FastAPI
 
+from app.api.routes_ai import router as ai_router
 from app.api.routes_api_specs import router as api_specs_router
 from app.api.routes_code_scans import router as code_scans_router
 from app.api.routes_endpoints import router as endpoints_router
@@ -12,6 +13,7 @@ from app.api.routes_quality import router as quality_router
 from app.api.routes_test_cases import router as test_cases_router
 from app.api.routes_test_runs import router as test_runs_router
 from app.api.routes_test_suites import router as test_suites_router
+from app.api.routes_testpacks import router as testpacks_router
 from app.core.config import get_settings
 
 
@@ -29,6 +31,8 @@ def create_app() -> FastAPI:
     app.include_router(test_runs_router)
     app.include_router(quality_router)
     app.include_router(code_scans_router)
+    app.include_router(testpacks_router)
+    app.include_router(ai_router)
     return app
 
 

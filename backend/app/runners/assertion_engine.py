@@ -17,10 +17,8 @@ _OPERATORS = {
     "gte": lambda actual, expected: actual >= expected,
     "lt": lambda actual, expected: actual < expected,
     "lte": lambda actual, expected: actual <= expected,
-    "contains": lambda actual, expected: isinstance(actual, str)
-    and expected in actual,
-    "not_contains": lambda actual, expected: isinstance(actual, str)
-    and expected not in actual,
+    "contains": lambda actual, expected: isinstance(actual, str) and expected in actual,
+    "not_contains": lambda actual, expected: isinstance(actual, str) and expected not in actual,
     "regex": lambda actual, expected: bool(
         re.search(expected, str(actual)) if isinstance(actual, str) else False
     ),
@@ -141,9 +139,7 @@ def _evaluate_json_path_value(
     }
 
 
-def _evaluate_json_path_type(
-    assertion: dict[str, Any], response: dict[str, Any]
-) -> dict[str, Any]:
+def _evaluate_json_path_type(assertion: dict[str, Any], response: dict[str, Any]) -> dict[str, Any]:
     path = assertion.get("path", "$")
     expected = assertion.get("expected", "string")
     value = _resolve_json_path(response.get("body_json"), path)
@@ -195,9 +191,7 @@ def _evaluate_json_array_length(
     }
 
 
-def _evaluate_header_exists(
-    assertion: dict[str, Any], response: dict[str, Any]
-) -> dict[str, Any]:
+def _evaluate_header_exists(assertion: dict[str, Any], response: dict[str, Any]) -> dict[str, Any]:
     header_name = assertion.get("name", "").lower()
     headers = {k.lower(): v for k, v in (response.get("headers") or {}).items()}
     passed = header_name in headers
@@ -208,9 +202,7 @@ def _evaluate_header_exists(
         "expected": "present",
         "actual": "present" if passed else "absent",
         "message": (
-            f'Header "{header_name}" exists'
-            if passed
-            else f'Header "{header_name}" not found'
+            f'Header "{header_name}" exists' if passed else f'Header "{header_name}" not found'
         ),
     }
 

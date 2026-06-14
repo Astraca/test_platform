@@ -10,6 +10,7 @@ from app.api.deps import get_db_session
 from app.db.base import Base
 from app.main import app
 from app.models import (
+    AiRecord,
     ApiSpec,
     CodeScanRun,
     Endpoint,
@@ -17,6 +18,7 @@ from app.models import (
     Project,
     QualityMetric,
     TestCase,
+    TestPack,
     TestResult,
     TestRun,
     TestStep,
@@ -53,12 +55,14 @@ def client(db_session: Session) -> Generator[TestClient]:
 
 
 __all__ = [
+    "AiRecord",
     "ApiSpec",
     "CodeScanRun",
     "Endpoint",
     "Environment",
     "Project",
     "QualityMetric",
+    "TestPack",
     "TestCase",
     "TestResult",
     "TestRun",

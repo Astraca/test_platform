@@ -59,8 +59,7 @@ def build_response_snapshot(
     if body_text is not None:
         if len(body_text) > max_size:
             truncated = (
-                body_text[:max_size]
-                + f"\n\n... [truncated, original {len(body_text)} bytes]"
+                body_text[:max_size] + f"\n\n... [truncated, original {len(body_text)} bytes]"
             )
         else:
             truncated = body_text

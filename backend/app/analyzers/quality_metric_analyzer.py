@@ -21,25 +21,29 @@ def compute_project_overview(db: Session, project_id: int) -> ProjectQualityOver
     project_name = project.name if project else ""
 
     # Test case counts
-    total_cases = db.scalar(
-        select(func.count()).select_from(TestCase).where(TestCase.project_id == project_id)
-    ) or 0
-    approved_cases = db.scalar(
-        select(func.count())
-        .select_from(TestCase)
-        .where(TestCase.project_id == project_id, TestCase.status == "approved")
-    ) or 0
+    total_cases = (
+        db.scalar(
+            select(func.count()).select_from(TestCase).where(TestCase.project_id == project_id)
+        )
+        or 0
+    )
+    approved_cases = (
+        db.scalar(
+            select(func.count())
+            .select_from(TestCase)
+            .where(TestCase.project_id == project_id, TestCase.status == "approved")
+        )
+        or 0
+    )
 
     # Test run stats
-    run_count = db.scalar(
-        select(func.count()).select_from(TestRun).where(TestRun.project_id == project_id)
-    ) or 0
+    run_count = (
+        db.scalar(select(func.count()).select_from(TestRun).where(TestRun.project_id == project_id))
+        or 0
+    )
 
     last_run = db.scalars(
-        select(TestRun)
-        .where(TestRun.project_id == project_id)
-        .order_by(TestRun.id.desc())
-        .limit(1)
+        select(TestRun).where(TestRun.project_id == project_id).order_by(TestRun.id.desc()).limit(1)
     ).first()
 
     # Aggregate result stats from the last run
@@ -54,9 +58,7 @@ def compute_project_overview(db: Session, project_id: int) -> ProjectQualityOver
         fail_rate = last_run.failed_count / last_run.total_count if last_run.total_count else None
 
         # Response time stats from results in the last run
-        results = db.scalars(
-            select(TestResult).where(TestResult.test_run_id == last_run.id)
-        ).all()
+        results = db.scalars(select(TestResult).where(TestResult.test_run_id == last_run.id)).all()
 
         response_times = sorted(
             [r.response_time_ms for r in results if r.response_time_ms is not None]
@@ -79,24 +81,28 @@ def compute_project_overview(db: Session, project_id: int) -> ProjectQualityOver
         slow_count = 0
 
     # Endpoint coverage
-    total_endpoints = db.scalar(
-        select(func.count())
-        .select_from(Endpoint)
-        .where(Endpoint.project_id == project_id, Endpoint.enabled.is_(True))
-    ) or 0
-
-    endpoints_with_tests = db.scalar(
-        select(func.count(func.distinct(TestCase.endpoint_id)))
-        .select_from(TestCase)
-        .where(
-            TestCase.project_id == project_id,
-            TestCase.endpoint_id.isnot(None),
+    total_endpoints = (
+        db.scalar(
+            select(func.count())
+            .select_from(Endpoint)
+            .where(Endpoint.project_id == project_id, Endpoint.enabled.is_(True))
         )
-    ) or 0
-
-    endpoint_coverage = (
-        endpoints_with_tests / total_endpoints if total_endpoints > 0 else None
+        or 0
     )
+
+    endpoints_with_tests = (
+        db.scalar(
+            select(func.count(func.distinct(TestCase.endpoint_id)))
+            .select_from(TestCase)
+            .where(
+                TestCase.project_id == project_id,
+                TestCase.endpoint_id.isnot(None),
+            )
+        )
+        or 0
+    )
+
+    endpoint_coverage = endpoints_with_tests / total_endpoints if total_endpoints > 0 else None
 
     assertion_pass_rate = (
         assertion_counts[1] / assertion_counts[0] if assertion_counts[0] > 0 else None
@@ -177,17 +183,13 @@ def save_metric(
     return metric
 
 
-def compute_and_save_run_metrics(
-    db: Session, project_id: int, run_id: int
-) -> list[QualityMetric]:
+def compute_and_save_run_metrics(db: Session, project_id: int, run_id: int) -> list[QualityMetric]:
     """Compute and save quality metrics for a completed test run."""
     run = db.get(TestRun, run_id)
     if run is None:
         return []
 
-    results = db.scalars(
-        select(TestResult).where(TestResult.test_run_id == run_id)
-    ).all()
+    results = db.scalars(select(TestResult).where(TestResult.test_run_id == run_id)).all()
 
     metrics: list[QualityMetric] = []
 

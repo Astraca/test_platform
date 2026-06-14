@@ -1,0 +1,7 @@
+name: Demo system smoke suite
+description: Smoke tests for the demo system under test
+tags:
+  - smoke
+  - demo_sut
+cases:
+  - Health check endpoint

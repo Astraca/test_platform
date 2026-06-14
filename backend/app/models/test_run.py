@@ -36,19 +36,11 @@ class TestRun(Base):
         index=True,
     )
     name: Mapped[str] = mapped_column(String(200), nullable=False)
-    trigger_type: Mapped[str] = mapped_column(
-        String(50), nullable=False, default="manual"
-    )
+    trigger_type: Mapped[str] = mapped_column(String(50), nullable=False, default="manual")
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="pending")
-    run_variables: Mapped[dict[str, Any]] = mapped_column(
-        JSON, nullable=False, default=dict
-    )
-    started_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
-    finished_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    run_variables: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     total_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     passed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     failed_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)

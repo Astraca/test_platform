@@ -34,9 +34,7 @@ def test_create_scan_ruff(
 ):
     """Create a ruff scan and get results."""
     payload = {"scan_type": "ruff"}
-    response = client.post(
-        f"/api/projects/{scan_project.id}/code-scans", json=payload
-    )
+    response = client.post(f"/api/projects/{scan_project.id}/code-scans", json=payload)
     assert response.status_code == 201
     data = response.json()
     assert data["scan_type"] == "ruff"
@@ -46,9 +44,7 @@ def test_create_scan_ruff(
 
 def test_create_scan_project_not_found(client: TestClient):
     """Non-existent project returns 404."""
-    response = client.post(
-        "/api/projects/9999/code-scans", json={"scan_type": "ruff"}
-    )
+    response = client.post("/api/projects/9999/code-scans", json={"scan_type": "ruff"})
     assert response.status_code == 404
 
 

@@ -1,1 +1,51 @@
-"""Test pack routes placeholder."""
+"""Test pack routes."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_db_session
+from app.schemas.testpack import TestPackApplyRequest, TestPackImportRequest, TestPackRead
+from app.services import project_service, testpack_service
+
+router = APIRouter(prefix="/api", tags=["testpacks"])
+DbSession = Annotated[Session, Depends(get_db_session)]
+
+
+@router.get("/testpacks")
+def list_available() -> list[dict]:
+    """List available test packs on disk."""
+    return testpack_service.get_available_packs()
+
+
+@router.post("/testpacks/import", response_model=TestPackRead)
+def import_pack(payload: TestPackImportRequest, db: DbSession) -> TestPackRead:
+    """Import a test pack from disk into the database."""
+    try:
+        tp = testpack_service.import_pack(db, payload.pack_name)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return TestPackRead.model_validate(tp)
+
+
+@router.get("/testpacks/imported", response_model=list[TestPackRead])
+def list_imported(db: DbSession) -> list[TestPackRead]:
+    """List imported test packs."""
+    packs = testpack_service.list_imported_packs(db)
+    return [TestPackRead.model_validate(p) for p in packs]
+
+
+@router.post("/projects/{project_id}/testpacks/apply")
+def apply_pack(project_id: int, payload: TestPackApplyRequest, db: DbSession) -> dict:
+    """Apply an imported test pack to a project."""
+    if project_service.get_project(db, project_id) is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    try:
+        return testpack_service.apply_pack(db, project_id, payload.pack_name)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

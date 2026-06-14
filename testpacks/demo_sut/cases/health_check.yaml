@@ -1,0 +1,17 @@
+name: Health check endpoint
+case_type: api
+priority: P1
+tags:
+  - health
+  - smoke
+description: Verify the health check endpoint responds correctly
+steps:
+  - name: Call health endpoint
+    method: GET
+    path: /health
+    assertions:
+      - type: status_code
+        operator: eq
+        expected: 200
+      - type: json_path_exists
+        path: $.status

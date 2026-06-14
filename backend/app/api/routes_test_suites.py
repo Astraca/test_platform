@@ -25,9 +25,7 @@ DbSession = Annotated[Session, Depends(get_db_session)]
     response_model=TestSuiteRead,
     status_code=status.HTTP_201_CREATED,
 )
-def create_test_suite(
-    project_id: int, payload: TestSuiteCreate, db: DbSession
-) -> TestSuiteRead:
+def create_test_suite(project_id: int, payload: TestSuiteCreate, db: DbSession) -> TestSuiteRead:
     """Create a test suite."""
     if project_service.get_project(db, project_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
@@ -52,9 +50,7 @@ def get_test_suite(suite_id: int, db: DbSession) -> TestSuiteRead:
 
 
 @router.put("/test-suites/{suite_id}", response_model=TestSuiteRead)
-def update_test_suite(
-    suite_id: int, payload: TestSuiteUpdate, db: DbSession
-) -> TestSuiteRead:
+def update_test_suite(suite_id: int, payload: TestSuiteUpdate, db: DbSession) -> TestSuiteRead:
     """Update a test suite."""
     suite = test_suite_service.get_test_suite(db, suite_id)
     if suite is None:
@@ -73,9 +69,7 @@ def delete_test_suite(suite_id: int, db: DbSession) -> Response:
 
 
 @router.post("/test-suites/{suite_id}/cases", response_model=TestSuiteRead)
-def add_case_to_suite(
-    suite_id: int, payload: TestSuiteCaseAdd, db: DbSession
-) -> TestSuiteRead:
+def add_case_to_suite(suite_id: int, payload: TestSuiteCaseAdd, db: DbSession) -> TestSuiteRead:
     """Add a test case to a suite."""
     suite = test_suite_service.get_test_suite(db, suite_id)
     if suite is None:

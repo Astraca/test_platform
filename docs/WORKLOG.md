@@ -89,8 +89,8 @@ security    安全相关变更
 | Variable Engine   | DONE | 已实现变量替换、5 级作用域和提取器                        |
 | Quality Dashboard | DONE | 已实现质量概览、趋势和指标计算                      |
 | Code Scan         | DONE | 已实现白名单命令扫描和结果持久化                     |
-| Test Pack Loader  | TODO | 待开发                                     |
-| AI 辅助模块           | TODO | 待开发                                     |
+| Test Pack Loader  | DONE | 已实现加载、校验、导入、应用到项目                      |
+| AI 辅助模块           | DONE | 已实现 mock AI、用例生成、失败摘要、审核流程              |
 
 ## 4. 任务记录
 
@@ -723,6 +723,78 @@ cd backend && uv run pytest         # 133 passed
 2. 开发 Test Pack Loader。
 3. 开发 AI 辅助模块。
 
+---
+
+### 2026-06-14：实现 Test Pack Loader 与 AI 辅助模块
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 实现 TestPack 加载/导入/应用与 AI 用例生成/失败摘要 |
+| 状态 | DONE |
+| 变更类型 | feature / test / docs / infra |
+| 相关模块 | Backend / TestPack / AI / Alembic |
+| 完成人 | Codex |
+| 关联分支 | main |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 新增 `TestPack` 与 `AiRecord` ORM 模型，更新 Project 关系链和 models `__init__`。
+2. 新增 `TestPackMetadata`、`TestPackCaseDef`、`TestPackSuiteDef`、`AiRecordRead` 等 Pydantic Schema。
+3. 实现 TestPack Loader：从 `testpacks/` 目录读取 metadata.yaml、cases/*.yaml、suites/*.yaml。
+4. 实现 TestPack Validator：校验 case 必填字段、suite 引用合法性。
+5. 实现 TestPack Importer：将 parsed manifest 批量创建 TestCase/TestStep/TestSuite/TestSuiteCase，标记 source=testpack。
+6. 创建 research_analysis 和 demo_sut 的示例 case/suite YAML 文件。
+7. 实现 Mock AI Client：返回确定性测试用例和失败摘要。
+8. 实现 AI Case Generator：校验 AI 输出 JSON 结构（name、steps、method、path、assertions）。
+9. 实现 AI Failure Summarizer：根据 HTTP 状态码和错误类型生成分场景摘要。
+10. 实现 AI Service：编排 AI 调用、AiRecord 持久化、用例创建（pending_review）和审核流程（accept 自动审批关联用例）。
+11. 实现 TestPack REST API：可用列表、导入、已导入列表、应用到项目。
+12. 实现 AI REST API：生成用例、失败摘要、AI Records 列表、审核。
+13. 新增 Alembic 迁移 `0003_add_testpack_ai_record`，创建 testpacks 和 ai_records 两张表。
+14. 新增 18 个单元测试（TestPack 8 个、AI 10 个），全部通过。
+
+#### 功能变化
+
+1. 平台可以从 `testpacks/` 目录加载并导入测试资产，标记来源为 testpack。
+2. 平台支持 Mock AI 生成测试用例草稿（默认 pending_review）和失败摘要。
+3. AI 记录可追溯、可审核（accept/reject），accept 时自动审批关联用例。
+4. 数据库迁移覆盖全部 15 张核心表。
+
+#### 影响范围
+
+1. `backend/app/models/testpack.py`、`ai_record.py` — 新增。
+2. `backend/app/schemas/testpack.py`、`ai.py` — 新增。
+3. `backend/app/testpacks/loader.py`、`validator.py`、`importer.py` — 新增。
+4. `backend/app/ai/mock_client.py`、`case_generator.py`、`failure_summarizer.py` — 新增。
+5. `backend/app/services/testpack_service.py`、`ai_service.py` — 新增。
+6. `backend/app/api/routes_testpacks.py`、`routes_ai.py` — 实现。
+7. `backend/app/main.py` — 注册新路由。
+8. `backend/alembic/versions/0003_add_testpack_ai_record.py` — 新增迁移。
+9. `testpacks/research_analysis/cases/`、`suites/` — 新增示例。
+10. `testpacks/demo_sut/cases/`、`suites/` — 新增示例。
+11. `backend/app/tests/unit/test_testpacks.py`、`test_ai.py` — 新增。
+
+#### 验证结果
+
+```bash
+cd backend && uv run ruff check .  # All checks passed!
+cd backend && uv run pytest         # 151 passed
+```
+
+#### 遗留问题
+
+1. AI 当前使用 mock provider，后续需对接真实 OpenAI-compatible API。
+2. 失败摘要的 AI 调用未集成到 TestRun 完成流程中（当前手动触发）。
+3. TestPack 导入不支持增量更新（重复应用会创建重复资产）。
+4. 前端 TestPack 管理和 AI 审核页面尚未开发。
+
+#### 后续任务
+
+1. 开发前端页面：TestPack 管理、AI 审核、质量看板、代码扫描。
+2. 对接真实 AI provider。
+3. 集成 CI 触发和定时任务。
+
 ## 6. 设计决策记录
 
 ### 决策记录模板
@@ -776,8 +848,8 @@ cd backend && uv run pytest         # 133 passed
 | P0  | 实现 HTTP Runner      | DONE | TestCase 模块                | 测试执行核心                       |
 | P1  | 实现质量看板              | DONE | TestRun/TestResult         | 质量指标展示                       |
 | P1  | 实现 Code Scan        | DONE | Project 模块                 | Ruff / pytest 扫描             |
-| P2  | 实现 Test Pack Loader | TODO | TestCase/TestSuite/Fixture | 测试包导入                        |
-| P3  | 实现 AI 用例生成          | TODO | Endpoint/TestCase          | AI 辅助测试设计                    |
+| P2  | 实现 Test Pack Loader | DONE | TestCase/TestSuite/Fixture | 测试包导入                        |
+| P3  | 实现 AI 用例生成          | DONE | Endpoint/TestCase          | AI 辅助测试设计                    |
 
 ## 9. 每次开发完成后的记录格式
 

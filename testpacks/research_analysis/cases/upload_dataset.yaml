@@ -1,0 +1,25 @@
+name: Upload classification dataset
+case_type: file_upload
+priority: P1
+tags:
+  - dataset
+  - upload
+description: Upload a CSV dataset file for classification tasks
+steps:
+  - name: Upload CSV file
+    method: POST
+    path: /api/datasets/upload
+    headers:
+      Content-Type: multipart/form-data
+    file_refs:
+      file: classification_sample.csv
+    assertions:
+      - type: status_code
+        operator: eq
+        expected: 200
+      - type: json_path_exists
+        path: $.data.id
+    extractors:
+      - name: dataset_id
+        source: json
+        path: $.data.id

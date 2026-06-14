@@ -40,9 +40,7 @@ async def create_and_run(
     # Resolve environment
     environment = None
     if payload.environment_id:
-        environment = environment_service.get_environment(
-            db, payload.environment_id
-        )
+        environment = environment_service.get_environment(db, payload.environment_id)
         if environment is None:
             raise HTTPException(status_code=404, detail="Environment not found")
 
