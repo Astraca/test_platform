@@ -194,6 +194,29 @@ body {
   box-shadow: 0 10px 22px rgba(155, 138, 232, 0.42) !important;
 }
 
+/* ── Modal — soft mask + subtle shadow ──────────────────────────────── */
+.ant-modal-mask {
+  background: rgba(126, 108, 211, 0.12) !important;
+  backdrop-filter: blur(2px);
+}
+
+.ant-modal-content {
+  border-radius: 20px !important;
+  border: 1px solid rgba(222, 216, 250, 0.6);
+  box-shadow:
+    4px 4px 16px rgba(126, 108, 211, 0.08),
+    -4px -4px 16px rgba(255, 255, 255, 0.7) !important;
+}
+
+.ant-modal-header {
+  border-radius: 20px 20px 0 0 !important;
+  border-bottom: 1px solid var(--color-border-soft) !important;
+}
+
+.ant-modal-footer {
+  border-top: 1px solid var(--color-border-soft) !important;
+}
+
 /* ── Utility ────────────────────────────────────────────────────────── */
 .muted {
   color: var(--color-text-tertiary);
