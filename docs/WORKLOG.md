@@ -1031,6 +1031,59 @@ cd frontend && npm run build          # ✓ built
 
 通过 `cd frontend && npm run lint` 和 `cd frontend && npm run build` 验证。
 
+---
+
+### 2026-06-14：实现接口资产 Schema 结构化编辑功能
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 支持接口资产 Request / Response Schema 编辑 |
+| 状态 | DONE |
+| 变更类型 | feature / test / docs |
+| 相关模块 | Backend / Endpoint / Frontend |
+| 完成人 | Codex |
+| 关联分支 | main |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 后端 `PUT /api/endpoints/{id}` 已原生支持 `request_schema`/`response_schema` 更新（Pydantic dict 校验）。
+2. 新增 `EndpointSchemaEditModal` 组件（Tabs + Table + 字段 CRUD）。
+3. 实现 `schemaToRows` / `rowsToSchema` 双向转换：OpenAPI schema.properties ↔ FieldRow[]。
+4. 字段类型下拉：string / number / integer / boolean / array / object。
+5. 表格列：字段名、类型、必填(Switch)、描述、示例、删除。
+6. 支持新增字段、删除字段（Popconfirm）、Tab 缩进编辑。
+7. 保存时 `JSON.parse` 校验，格式错误弹 warning 阻止保存。
+8. Modal 宽度 860px，保存按钮 loading 态，空 schema 显示引导提示。
+9. 只处理 `object.properties` 一层字段，不递归编辑嵌套对象。
+10. 新增后端测试 `test_update_endpoint_schema`（167 passed）。
+
+#### 功能变化
+
+1. 接口资产列表操作列新增 Schema 按钮，点击打开结构化字段编辑 Modal。
+2. 原来编辑 Modal 中的 JSON 文本编辑保留不变，新增结构化编辑作为独立入口。
+
+#### 影响范围
+
+1. `frontend/src/components/EndpointSchemaEditModal.tsx` — 新增。
+2. `frontend/src/pages/EndpointList.tsx` — 操作列新增 Schema 按钮 + Modal 引用。
+3. `backend/app/tests/unit/test_api_specs_endpoints.py` — 新增 schema 更新测试。
+
+#### 验证结果
+
+```bash
+uv run ruff check .   # All checks passed!
+uv run pytest          # 167 passed
+npm run lint           # 0 errors
+npm run build          # ✓ built
+```
+
+#### 遗留问题
+
+1. 暂只处理一层 object.properties，嵌套对象需递归实现。
+2. 从复杂 OpenAPI schema 反解析时可能丢失 `$ref`、`allOf` 等高级结构（保留原始 JSON，不崩溃）。
+3. 未增加前端单元测试（项目当前无前端测试框架配置）。
+
 ## 6. 设计决策记录
 
 ### 决策记录模板

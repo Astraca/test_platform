@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Table, Select, Button, Space, Modal, Input, Popconfirm, message } from "antd";
-import { ImportOutlined, EditOutlined, DeleteOutlined, CheckCircleFilled, CloseCircleFilled, MinusCircleFilled } from "@ant-design/icons";
+import { ImportOutlined, EditOutlined, DeleteOutlined, CheckCircleFilled, CloseCircleFilled, MinusCircleFilled, ApartmentOutlined } from "@ant-design/icons";
 import { listEndpoints, importApiSpec, updateEndpoint, deleteEndpoint } from "../api/endpoints";
+import { EndpointSchemaEditModal } from "../components/EndpointSchemaEditModal";
 import type { Endpoint } from "../types/models";
 import { Loading, ErrorBlock, Empty } from "../components";
 import { formatDateTime } from "../utils/labels";
@@ -21,6 +22,7 @@ export function EndpointList() {
   // edit modal
   const [editOpen, setEditOpen] = useState(false);
   const [editing, setEditing] = useState<Endpoint | null>(null);
+  const [schemaEndpoint, setSchemaEndpoint] = useState<Endpoint | null>(null);
   const [editForm, setEditForm] = useState({ method: "", path: "", summary: "", description: "", request_schema: "{}", response_schema: "{}" });
 
   const load = () => {
@@ -142,7 +144,7 @@ export function EndpointList() {
       {data.length === 0 ? <Empty message="暂无接口，请导入 OpenAPI 文档" /> : (
         <div className="soft-card" style={{ padding: 0 }}>
           <Table<Endpoint> dataSource={data} rowKey="id"
-            pagination={{ defaultPageSize: 10, pageSizeOptions: [5, 10, 15], showSizeChanger: true }}
+            pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10, 15], showSizeChanger: true }}
             columns={[
               {
                 title: (() => {
@@ -178,10 +180,11 @@ export function EndpointList() {
               { title: "创建时间", dataIndex: "created_at", width: 150, sorter: (a: Endpoint, b: Endpoint) => a.created_at.localeCompare(b.created_at),
                 render: (v: string) => <code style={{ fontSize: 12 }}>{formatDateTime(v)}</code> },
               {
-                title: "操作", width: 130,
+                title: "操作", width: 170,
                 render: (_, r) => (
                   <Space size="small">
-                    <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} />
+                    <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} title="编辑" />
+                    <Button size="small" icon={<ApartmentOutlined />} onClick={() => setSchemaEndpoint(r)} title="Schema" />
                     <Popconfirm title="确定删除？" onConfirm={() => handleDelete(r.id)}>
                       <Button danger size="small" icon={<DeleteOutlined />} />
                     </Popconfirm>
@@ -230,6 +233,15 @@ export function EndpointList() {
           </details>
         </Space>
       </Modal>
+
+      {schemaEndpoint && (
+        <EndpointSchemaEditModal
+          endpoint={schemaEndpoint}
+          open={!!schemaEndpoint}
+          onClose={() => setSchemaEndpoint(null)}
+          onSaved={load}
+        />
+      )}
     </div>
   );
 }

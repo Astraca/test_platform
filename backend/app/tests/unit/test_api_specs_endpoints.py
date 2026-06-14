@@ -142,3 +142,53 @@ def test_manual_endpoint_crud_flow(client: TestClient) -> None:
     list_response = client.get(f"/api/projects/{project_id}/endpoints?enabled=false")
     assert list_response.status_code == 200
     assert len(list_response.json()) == 1
+
+
+def test_update_endpoint_schema(client: TestClient) -> None:
+    """PUT /api/endpoints/{id} should update request_schema and response_schema."""
+    # create project + endpoint
+    client.post("/api/projects", json={"name": "schema-test", "project_type": "generic_api"})
+    eps = client.get("/api/projects/1/endpoints")
+    if eps.status_code != 200 or len(eps.json()) == 0:
+        import_response = client.post(
+            "/api/projects/1/api-specs/import",
+            json={
+                "name": "test spec",
+                "spec_type": "openapi_json",
+                "raw_content": json.dumps(
+                    {
+                        "openapi": "3.0.0",
+                        "info": {"title": "T", "version": "1"},
+                        "paths": {
+                            "/api/test": {
+                                "get": {"responses": {"200": {"description": "ok"}}}
+                            }
+                        },
+                    }
+                ),
+            },
+        )
+        assert import_response.status_code == 201
+        eps = client.get("/api/projects/1/endpoints")
+
+    ep_list = eps.json()
+    assert len(ep_list) > 0
+    ep_id = ep_list[0]["id"]
+
+    # update schema
+    new_req = {
+        "type": "object",
+        "required": ["name"],
+        "properties": {"name": {"type": "string", "description": "user name", "example": "Alice"}},
+    }
+    new_resp = {"type": "object", "properties": {"success": {"type": "boolean"}}}
+    resp = client.put(
+        f"/api/endpoints/{ep_id}",
+        json={"request_schema": new_req, "response_schema": new_resp},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["request_schema"] == new_req
+    assert data["response_schema"] == new_resp
+    assert data["request_schema"]["required"] == ["name"]
+    assert data["response_schema"]["properties"]["success"]["type"] == "boolean"

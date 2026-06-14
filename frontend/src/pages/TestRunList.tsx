@@ -67,7 +67,7 @@ export function TestRunList() {
 
       {data.length === 0 ? <Empty message="暂无执行记录" /> : (
         <div className="soft-card" style={{ padding: 0 }}>
-          <Table<RunList> dataSource={data} rowKey="id" pagination={{ defaultPageSize: 10, pageSizeOptions: [5, 10, 15], showSizeChanger: true }}
+          <Table<RunList> dataSource={data} rowKey="id" pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10, 15], showSizeChanger: true }}
             columns={[
               { title: "名称", dataIndex: "name", render: (v, r) => <Link to={`test-runs/${r.id}`} style={{ fontWeight: 600, color: "#6F5ED6" }}>{v}</Link> },
               { title: "状态", dataIndex: "status", width: 100, render: (v: string) => <StatusBadge status={v} /> },
