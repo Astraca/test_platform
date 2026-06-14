@@ -63,8 +63,10 @@ def test_import_openapi_json_creates_api_spec_and_endpoints(client: TestClient) 
     assert len(endpoints) == 1
     assert endpoints[0]["method"] == "GET"
     assert endpoints[0]["path"] == "/items"
-    assert endpoints[0]["request_schema"]["parameters"][0]["name"] == "page"
-    assert endpoints[0]["response_schema"]["200"]["description"] == "OK"
+    assert endpoints[0]["request_schema"]["parameters"]["query"]["page"]["name"] == "page"
+    assert endpoints[0]["response_schema"]["status_code"] == "200"
+    assert endpoints[0]["response_schema"]["content_type"] is None
+    assert endpoints[0]["response_schema"]["body"] is None
     assert endpoints[0]["auth_required"] is True
 
 

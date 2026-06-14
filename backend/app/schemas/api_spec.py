@@ -37,3 +37,25 @@ class ApiSpecImportResult(BaseModel):
 
     api_spec: ApiSpecRead
     endpoint_count: int
+
+
+class PreviewEndpoint(BaseModel):
+    """A single endpoint preview item."""
+
+    method: str
+    path: str
+    tags: list[str] = Field(default_factory=list)
+    summary: str | None = None
+    description: str | None = None
+    operation_id: str | None = None
+    request_schema: dict = Field(default_factory=dict)
+    response_schema: dict = Field(default_factory=dict)
+
+
+class ApiSpecPreviewResponse(BaseModel):
+    """OpenAPI preview response — parsed but not persisted."""
+
+    title: str
+    version: str | None = None
+    endpoint_count: int
+    endpoints: list[PreviewEndpoint] = Field(default_factory=list)

@@ -24,8 +24,8 @@ function findObjectSchema(obj: unknown, depth = 0): Record<string, unknown> | nu
   // Direct JSON Schema
   if (o.type === "object" && o.properties && typeof o.properties === "object") return o;
 
-  // Recurse into common wrapper keys
-  for (const key of ["schema", "items", "content", "requestBody", "responses"]) {
+  // Recurse into common wrapper keys (including new standardized format)
+  for (const key of ["body", "schema", "items", "content", "requestBody", "responses"]) {
     const v = o[key];
     if (v && typeof v === "object") {
       const found = findObjectSchema(v, depth + 1);
@@ -52,13 +52,37 @@ function findObjectSchema(obj: unknown, depth = 0): Record<string, unknown> | nu
   return null;
 }
 
-/** Build FieldRows from OpenAPI parameters array */
+/** Build FieldRows from parameters (array or standardized {path:{}, query:{}} format) */
 function paramsToRows(raw: Record<string, unknown> | null | undefined): FieldRow[] {
   if (!raw || typeof raw !== "object") return [];
+
+  // New standardized format: { parameters: { path: {...}, query: {...} } }
   const params = (raw as Record<string, unknown>).parameters;
-  if (!Array.isArray(params)) return [];
+  if (params && typeof params === "object" && !Array.isArray(params)) {
+    const rows: FieldRow[] = [];
+    let idx = 0;
+    for (const [, locMap] of Object.entries(params as Record<string, Record<string, unknown>>)) {
+      if (!locMap || typeof locMap !== "object") continue;
+      for (const [name, def] of Object.entries(locMap)) {
+        const d = (def || {}) as Record<string, unknown>;
+        rows.push({
+          key: String(idx++),
+          name,
+          type: String((d.schema as Record<string, unknown> | undefined)?.type || "string"),
+          required: Boolean(d.required),
+          description: String(d.description || ""),
+          example: String(d.example || ""),
+        });
+      }
+    }
+    if (rows.length > 0) return rows;
+  }
+
+  // Old format: { parameters: [...] }
+  const arr = (raw as Record<string, unknown>).parameters;
+  if (!Array.isArray(arr)) return [];
   let idx = 0;
-  return params
+  return arr
     .filter((p: Record<string, unknown>) => p && p.name && p.in !== "header")
     .map((p: Record<string, unknown>) => {
       const schema = (p.schema || {}) as Record<string, unknown>;

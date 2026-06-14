@@ -1,0 +1,181 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Research Analysis System API",
+    "description": "科研分析系统 API 示例模板。可替换为任意被测系统接口。",
+    "version": "1.0.0"
+  },
+  "tags": [
+    {"name": "认证", "description": "身份认证相关接口"},
+    {"name": "数据集", "description": "数据集管理接口"},
+    {"name": "训练任务", "description": "模型训练相关接口"}
+  ],
+  "paths": {
+    "/api/auth/login": {
+      "post": {
+        "tags": ["认证"],
+        "summary": "用户登录",
+        "description": "使用用户名和密码登录系统，返回访问令牌。",
+        "operationId": "login",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["username", "password"],
+                "properties": {
+                  "username": {"type": "string", "example": "test_user"},
+                  "password": {"type": "string", "example": "password123"}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "登录成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {"type": "boolean", "example": true},
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "access_token": {"type": "string", "example": "mock-token"},
+                        "token_type": {"type": "string", "example": "Bearer"}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {"description": "用户名或密码错误"}
+        }
+      }
+    },
+    "/api/datasets": {
+      "get": {
+        "tags": ["数据集"],
+        "summary": "获取数据集列表",
+        "description": "分页查询数据集列表。",
+        "operationId": "listDatasets",
+        "parameters": [
+          {"name": "page", "in": "query", "required": false, "schema": {"type": "integer", "default": 1}},
+          {"name": "page_size", "in": "query", "required": false, "schema": {"type": "integer", "default": 10}}
+        ],
+        "responses": {
+          "200": {
+            "description": "查询成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {"type": "boolean", "example": true},
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "items": {"type": "array", "items": {"type": "object"}},
+                        "total": {"type": "integer", "example": 1}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/datasets/upload": {
+      "post": {
+        "tags": ["数据集"],
+        "summary": "上传数据集",
+        "description": "上传 CSV 数据集文件。",
+        "operationId": "uploadDataset",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["file"],
+                "properties": {
+                  "file": {"type": "string", "format": "binary", "description": "CSV 文件"},
+                  "task_type": {"type": "string", "enum": ["classification", "regression"]}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "上传成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {"type": "boolean", "example": true},
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "dataset_id": {"type": "integer", "example": 1001},
+                        "filename": {"type": "string", "example": "iris.csv"},
+                        "rows": {"type": "integer", "example": 150}
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/training/jobs/{job_id}": {
+      "get": {
+        "tags": ["训练任务"],
+        "summary": "查询训练任务状态",
+        "description": "根据 job_id 查询训练状态和指标。",
+        "operationId": "getTrainingJob",
+        "parameters": [
+          {"name": "job_id", "in": "path", "required": true, "schema": {"type": "integer"}, "description": "训练任务 ID"}
+        ],
+        "responses": {
+          "200": {
+            "description": "查询成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {"type": "boolean", "example": true},
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "job_id": {"type": "integer", "example": 2001},
+                        "status": {"type": "string", "enum": ["pending", "running", "success", "failed"]},
+                        "metrics": {
+                          "type": "object",
+                          "properties": {
+                            "accuracy": {"type": "number", "example": 0.96},
+                            "f1_score": {"type": "number", "example": 0.95}
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
