@@ -1,8 +1,10 @@
 """API specification routes."""
 
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
@@ -18,6 +20,31 @@ from app.services.openapi_parser_service import OpenApiParseError
 
 router = APIRouter(prefix="/api", tags=["api-specs"])
 DbSession = Annotated[Session, Depends(get_db_session)]
+
+TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "app" / "assets" / "openapi_templates"
+
+
+@router.get("/api-specs/templates")
+def list_templates():
+    """List available OpenAPI template files for download."""
+    if not TEMPLATES_DIR.is_dir():
+        return []
+    result = []
+    for f in sorted(TEMPLATES_DIR.iterdir()):
+        if f.suffix in (".json", ".yaml", ".yml"):
+            result.append({"name": f.name, "format": f.suffix.lstrip(".")})
+    return result
+
+
+@router.get("/api-specs/templates/{filename}")
+def download_template(filename: str):
+    """Download a specific template file."""
+    filepath = TEMPLATES_DIR / filename
+    if not filepath.is_file() or filepath.suffix not in (".json", ".yaml", ".yml"):
+        raise HTTPException(status_code=404, detail="Template not found")
+    content = filepath.read_text(encoding="utf-8")
+    content_type = "application/json" if filepath.suffix == ".json" else "text/yaml"
+    return PlainTextResponse(content=content, media_type=content_type)
 
 
 @router.post(

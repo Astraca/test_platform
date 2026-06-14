@@ -1,14 +1,22 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Table, Select, Button, Space, Modal, Input, Popconfirm, message } from "antd";
-import { ImportOutlined, EditOutlined, DeleteOutlined, CheckCircleFilled, CloseCircleFilled, MinusCircleFilled, ApartmentOutlined } from "@ant-design/icons";
+import { Table, Select, Button, Space, Modal, Input, Popconfirm, Upload, message } from "antd";
+import { ImportOutlined, EditOutlined, DeleteOutlined, CheckCircleFilled, CloseCircleFilled, MinusCircleFilled, ApartmentOutlined, DownloadOutlined, UploadOutlined } from "@ant-design/icons";
 import { listEndpoints, importApiSpec, updateEndpoint, deleteEndpoint } from "../api/endpoints";
 import { EndpointSchemaEditModal } from "../components/EndpointSchemaEditModal";
 import type { Endpoint } from "../types/models";
 import { Loading, ErrorBlock, Empty } from "../components";
 import { formatDateTime } from "../utils/labels";
 
+const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
+const TEMPLATES = [
+  { name: "openapi_template_basic.json", label: "基础模板 (JSON)", format: "json" },
+  { name: "openapi_template_basic.yaml", label: "基础模板 (YAML)", format: "yaml" },
+  { name: "openapi_template_research_analysis.json", label: "科研分析示例 (JSON)", format: "json" },
+  { name: "openapi_template_research_analysis.yaml", label: "科研分析示例 (YAML)", format: "yaml" },
+];
 
 export function EndpointList() {
   const { projectId } = useParams<{ projectId: string }>();
@@ -107,11 +115,58 @@ export function EndpointList() {
       </div>
 
       {showImport && (
-        <div className="soft-card" style={{ marginBottom: 20, padding: 20 }}>
-          <textarea rows={6} style={{ width: "100%", borderRadius: 12, border: "1px solid #ded8fa", padding: 12, fontFamily: "monospace", fontSize: 13 }}
-            value={specContent} onChange={(e) => setSpecContent(e.target.value)}
-            placeholder="粘贴 OpenAPI JSON 或 YAML 内容..." />
-          <Button type="primary" onClick={handleImport} style={{ marginTop: 12 }}>导入</Button>
+        <div className="soft-card" style={{ marginBottom: 20, padding: 24 }}>
+          <h3 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 600, color: "#2F2B3F" }}>导入接口文档</h3>
+
+          {/* Template downloads */}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>下载模板：</div>
+            <Space wrap>
+              {TEMPLATES.map((t) => (
+                <a key={t.name} href={`${API_BASE}/api/api-specs/templates/${t.name}`} download>
+                  <Button size="small" icon={<DownloadOutlined />}>{t.label}</Button>
+                </a>
+              ))}
+            </Space>
+            <p style={{ fontSize: 12, color: "#9A94AD", marginTop: 8 }}>
+              模板仅为示例，可替换为任意被测系统接口。科研分析示例中包含业务字段（dataset_id 等），仅存在于请求/响应 schema 中，不会进入平台核心模型。
+            </p>
+          </div>
+
+          <div style={{ borderTop: "1px solid #ebe7ff", paddingTop: 16 }}>
+            <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>上传文件或粘贴内容：</div>
+            <Space wrap style={{ marginBottom: 12 }}>
+              <Upload
+                accept=".json,.yaml,.yml"
+                showUploadList={false}
+                beforeUpload={(file) => {
+                  const reader = new FileReader();
+                  reader.onload = (e) => {
+                    setSpecContent(e.target?.result as string || "");
+                  };
+                  reader.readAsText(file);
+                  return false;
+                }}
+              >
+                <Button icon={<UploadOutlined />}>选择文件</Button>
+              </Upload>
+              {specContent && (
+                <span style={{ fontSize: 12, color: "#6D6780" }}>
+                  已加载内容（{specContent.length.toLocaleString()} 字符）
+                </span>
+              )}
+            </Space>
+            <textarea rows={8}
+              style={{ width: "100%", borderRadius: 12, border: "1px solid #ded8fa", padding: 12, fontFamily: "monospace", fontSize: 13, background: "#fafafa" }}
+              value={specContent} onChange={(e) => setSpecContent(e.target.value)}
+              placeholder="或直接粘贴 OpenAPI JSON / YAML 内容…" />
+            <div style={{ marginTop: 12, display: "flex", gap: 8 }}>
+              <Button type="primary" onClick={handleImport}>导入</Button>
+              {specContent && (
+                <Button onClick={() => setSpecContent("")}>清空</Button>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
