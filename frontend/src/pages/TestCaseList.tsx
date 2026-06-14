@@ -75,7 +75,7 @@ export function TestCaseList() {
 
       {data.length === 0 ? <Empty message="暂无用例" /> : (
         <div className="soft-card" style={{ padding: 0 }}>
-          <Table<TestCase> dataSource={data} rowKey="id" pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10, 15], showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }}
+          <Table<TestCase> dataSource={data} rowKey="id" pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10, 15], showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条测试用例` }}
             columns={[
               { title: "名称", dataIndex: "name", render: (v, r) => <Link to={`test-cases/${r.id}`} style={{ fontWeight: 600, color: "#6F5ED6" }}>{v}</Link> },
               { title: "状态", dataIndex: "status", width: 110, render: (v: string) => <StatusBadge status={v} /> },
