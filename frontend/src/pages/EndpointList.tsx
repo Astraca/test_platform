@@ -24,7 +24,7 @@ export function EndpointList() {
   const [data, setData] = useState<Endpoint[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState({ method: "", tag: "", search: "" });
-  const [showImport, setShowImport] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const [specContent, setSpecContent] = useState("");
 
   // edit modal
@@ -46,7 +46,7 @@ export function EndpointList() {
     if (!specContent.trim()) { message.warning("请粘贴 OpenAPI 内容"); return; }
     const isJson = specContent.trim().startsWith("{");
     await importApiSpec(pid, { name: "导入的接口文档", spec_type: isJson ? "openapi_json" : "openapi_yaml", raw_content: specContent });
-    setSpecContent(""); setShowImport(false);
+    setSpecContent(""); setImportOpen(false);
     message.success("导入成功"); load();
   };
 
@@ -111,64 +111,47 @@ export function EndpointList() {
           <h1 className="page-title">接口资产</h1>
           <p className="page-subtitle">被测系统的 API 接口列表。导入 OpenAPI 文档可自动生成接口资产。</p>
         </div>
-        <Button type="primary" icon={<ImportOutlined />} onClick={() => setShowImport(!showImport)}>导入 OpenAPI</Button>
+        <Button type="primary" icon={<ImportOutlined />} onClick={() => setImportOpen(true)}>导入 OpenAPI</Button>
       </div>
 
-      {showImport && (
-        <div className="soft-card" style={{ marginBottom: 20, padding: 24 }}>
-          <h3 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 600, color: "#2F2B3F" }}>导入接口文档</h3>
-
-          {/* Template downloads */}
-          <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>下载模板：</div>
-            <Space wrap>
-              {TEMPLATES.map((t) => (
-                <a key={t.name} href={`${API_BASE}/api/api-specs/templates/${t.name}`} download>
-                  <Button size="small" icon={<DownloadOutlined />}>{t.label}</Button>
-                </a>
-              ))}
-            </Space>
-            <p style={{ fontSize: 12, color: "#9A94AD", marginTop: 8 }}>
-              模板仅为示例，可替换为任意被测系统接口。科研分析示例中包含业务字段（dataset_id 等），仅存在于请求/响应 schema 中，不会进入平台核心模型。
-            </p>
-          </div>
-
-          <div style={{ borderTop: "1px solid #ebe7ff", paddingTop: 16 }}>
-            <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>上传文件或粘贴内容：</div>
-            <Space wrap style={{ marginBottom: 12 }}>
-              <Upload
-                accept=".json,.yaml,.yml"
-                showUploadList={false}
-                beforeUpload={(file) => {
-                  const reader = new FileReader();
-                  reader.onload = (e) => {
-                    setSpecContent(e.target?.result as string || "");
-                  };
-                  reader.readAsText(file);
-                  return false;
-                }}
-              >
-                <Button icon={<UploadOutlined />}>选择文件</Button>
-              </Upload>
-              {specContent && (
-                <span style={{ fontSize: 12, color: "#6D6780" }}>
-                  已加载内容（{specContent.length.toLocaleString()} 字符）
-                </span>
-              )}
-            </Space>
-            <textarea rows={8}
-              style={{ width: "100%", borderRadius: 12, border: "1px solid #ded8fa", padding: 12, fontFamily: "monospace", fontSize: 13, background: "#fafafa" }}
-              value={specContent} onChange={(e) => setSpecContent(e.target.value)}
-              placeholder="或直接粘贴 OpenAPI JSON / YAML 内容…" />
-            <div style={{ marginTop: 12, display: "flex", gap: 8 }}>
-              <Button type="primary" onClick={handleImport}>导入</Button>
-              {specContent && (
-                <Button onClick={() => setSpecContent("")}>清空</Button>
-              )}
-            </div>
+      <Modal title="导入 OpenAPI 接口文档" open={importOpen}
+        onCancel={() => setImportOpen(false)} footer={null} destroyOnClose width={700}>
+        <div style={{ marginBottom: 16 }}>
+          <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>下载模板：</div>
+          <Space wrap>
+            {TEMPLATES.map((t) => (
+              <a key={t.name} href={`${API_BASE}/api/api-specs/templates/${t.name}`} download>
+                <Button size="small" icon={<DownloadOutlined />}>{t.label}</Button>
+              </a>
+            ))}
+          </Space>
+          <p style={{ fontSize: 12, color: "#9A94AD", marginTop: 8 }}>
+            模板仅为示例，可替换为任意被测系统接口。
+          </p>
+        </div>
+        <div style={{ borderTop: "1px solid #ebe7ff", paddingTop: 16 }}>
+          <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>上传文件或粘贴内容：</div>
+          <Space wrap style={{ marginBottom: 12 }}>
+            <Upload accept=".json,.yaml,.yml" showUploadList={false}
+              beforeUpload={(file) => {
+                const reader = new FileReader();
+                reader.onload = (e) => setSpecContent(e.target?.result as string || "");
+                reader.readAsText(file);
+                return false;
+              }}>
+              <Button icon={<UploadOutlined />}>选择文件</Button>
+            </Upload>
+            {specContent && <span style={{ fontSize: 12, color: "#6D6780" }}>已加载 {specContent.length.toLocaleString()} 字符</span>}
+          </Space>
+          <textarea rows={10} style={{ width: "100%", borderRadius: 12, border: "1px solid #ded8fa", padding: 12, fontFamily: "monospace", fontSize: 13, background: "#fafafa" }}
+            value={specContent} onChange={(e) => setSpecContent(e.target.value)}
+            placeholder="或直接粘贴 OpenAPI JSON / YAML 内容…" />
+          <div style={{ marginTop: 12, display: "flex", gap: 8 }}>
+            <Button type="primary" onClick={handleImport}>导入</Button>
+            {specContent && <Button onClick={() => setSpecContent("")}>清空</Button>}
           </div>
         </div>
-      )}
+      </Modal>
 
       <Space style={{ marginBottom: 16 }}>
         <Select placeholder="全部方法" allowClear style={{ width: 130 }} value={filter.method || undefined}
