@@ -1,8 +1,10 @@
 """API specification routes."""
 
+import json
 from pathlib import Path
 from typing import Annotated
 
+import yaml
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
@@ -15,13 +17,19 @@ from app.schemas.api_spec import (
     ApiSpecRead,
     PreviewEndpoint,
 )
-from app.services import api_spec_service, openapi_parser_service, project_service
+from app.services import (
+    api_spec_service,
+    environment_service,
+    openapi_parser_service,
+    project_service,
+)
 from app.services.openapi_parser_service import OpenApiParseError
 
 router = APIRouter(prefix="/api", tags=["api-specs"])
 DbSession = Annotated[Session, Depends(get_db_session)]
 
-TEMPLATES_DIR = Path(__file__).resolve().parent.parent.parent / "app" / "assets" / "openapi_templates"
+_BASE = Path(__file__).resolve().parent.parent.parent
+TEMPLATES_DIR = _BASE / "app" / "assets" / "openapi_templates"
 
 
 @router.get("/api-specs/templates")
@@ -49,6 +57,77 @@ def download_template(filename: str):
         media_type=content_type,
         headers={"Content-Disposition": f"attachment; filename={filename}"},
     )
+
+
+@router.get("/projects/{project_id}/api-specs/template/{format}")
+def dynamic_template(project_id: int, format: str, db: DbSession):
+    """Generate a template pre-filled with project name and default environment."""
+    if format not in ("json", "yaml"):
+        raise HTTPException(status_code=400, detail="Format must be json or yaml")
+
+    project = project_service.get_project(db, project_id)
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    # Find default environment
+    envs = environment_service.list_environments(db, project_id)
+    default_env = next((e for e in envs if e.is_default), envs[0] if envs else None)
+    base_url = default_env.base_url if default_env else "http://localhost:8000"
+
+    doc = {
+        "openapi": "3.0.3",
+        "info": {
+            "title": f"{project.name} API",
+            "description": project.description or f"{project.name} 接口文档",
+            "version": "1.0.0",
+        },
+        "servers": [{"url": base_url, "description": "默认测试环境"}],
+        "tags": [{"name": "示例", "description": "示例接口"}],
+        "paths": {
+            "/api/example": {
+                "get": {
+                    "tags": ["示例"],
+                    "summary": "示例接口",
+                    "operationId": "getExample",
+                    "responses": {
+                        "200": {
+                            "description": "成功",
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                            "success": {"type": "boolean", "example": True},
+                                            "data": {"type": "object"},
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+    }
+
+    if format == "json":
+        content = json.dumps(doc, indent=2, ensure_ascii=False)
+        return Response(
+            content=content,
+            media_type="application/json",
+            headers={
+                "Content-Disposition": f"attachment; filename=openapi_{project.name}.json"
+            },
+        )
+    else:
+        content = yaml.dump(doc, allow_unicode=True, sort_keys=False)
+        return Response(
+            content=content,
+            media_type="text/yaml",
+            headers={
+                "Content-Disposition": f"attachment; filename=openapi_{project.name}.yaml"
+            },
+        )
 
 
 @router.post(

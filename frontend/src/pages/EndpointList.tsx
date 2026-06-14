@@ -117,7 +117,21 @@ export function EndpointList() {
       <Modal title="导入 OpenAPI 接口文档" open={importOpen}
         onCancel={() => setImportOpen(false)} footer={null} destroyOnClose width={700}>
         <div style={{ marginBottom: 16 }}>
-          <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>下载模板：</div>
+          <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>
+            动态模板（自动填入当前项目名称和默认环境地址）：
+          </div>
+          <Space wrap>
+            <a href={`${API_BASE}/api/projects/${pid}/api-specs/template/json`} download>
+              <Button size="small" type="primary" icon={<DownloadOutlined />}>JSON 模板</Button>
+            </a>
+            <a href={`${API_BASE}/api/projects/${pid}/api-specs/template/yaml`} download>
+              <Button size="small" type="primary" icon={<DownloadOutlined />}>YAML 模板</Button>
+            </a>
+          </Space>
+        </div>
+
+        <div style={{ marginBottom: 16, borderTop: "1px solid #ebe7ff", paddingTop: 16 }}>
+          <div style={{ fontSize: 13, color: "#6D6780", marginBottom: 8 }}>静态示例模板：</div>
           <Space wrap>
             {TEMPLATES.map((t) => (
               <a key={t.name} href={`${API_BASE}/api/api-specs/templates/${t.name}`} download>
