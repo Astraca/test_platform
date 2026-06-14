@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Table, Select, Button, Space, message } from "antd";
-import { ImportOutlined } from "@ant-design/icons";
-import { listEndpoints, importApiSpec } from "../api/endpoints";
+import { Table, Select, Button, Space, Modal, Input, Checkbox, Popconfirm, message } from "antd";
+import type { CheckboxChangeEvent } from "antd/es/checkbox";
+import { ImportOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
+import { listEndpoints, importApiSpec, updateEndpoint, deleteEndpoint } from "../api/endpoints";
 import type { Endpoint } from "../types/models";
 import { Loading, ErrorBlock, Empty } from "../components";
+import { formatDateTime } from "../utils/labels";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 
@@ -17,6 +19,14 @@ export function EndpointList() {
   const [showImport, setShowImport] = useState(false);
   const [specContent, setSpecContent] = useState("");
 
+  // selection
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+
+  // edit modal
+  const [editOpen, setEditOpen] = useState(false);
+  const [editing, setEditing] = useState<Endpoint | null>(null);
+  const [editForm, setEditForm] = useState({ method: "", path: "", summary: "", description: "" });
+
   const load = () => {
     const params: Record<string, string> = {};
     if (filter.method) params.method = filter.method;
@@ -26,20 +36,53 @@ export function EndpointList() {
   useEffect(load, [pid, filter]);
 
   const handleImport = async () => {
-    if (!specContent.trim()) {
-      message.warning("请粘贴 OpenAPI JSON 或 YAML 内容");
-      return;
-    }
+    if (!specContent.trim()) { message.warning("请粘贴 OpenAPI 内容"); return; }
     const isJson = specContent.trim().startsWith("{");
-    await importApiSpec(pid, {
-      name: "导入的接口文档",
-      spec_type: isJson ? "openapi_json" : "openapi_yaml",
-      raw_content: specContent,
-    });
-    setSpecContent("");
-    setShowImport(false);
-    message.success("导入成功");
+    await importApiSpec(pid, { name: "导入的接口文档", spec_type: isJson ? "openapi_json" : "openapi_yaml", raw_content: specContent });
+    setSpecContent(""); setShowImport(false);
+    message.success("导入成功"); load();
+  };
+
+  // ── toggle enable ──
+
+  const handleToggleEnable = async (ep: Endpoint, checked: boolean) => {
+    await updateEndpoint(ep.id, { enabled: checked });
+    message.success(`${ep.method} ${ep.path} 已${checked ? "启用" : "禁用"}`);
     load();
+  };
+
+  const handleToggleAll = (e: CheckboxChangeEvent) => {
+    if (!data) return;
+    const ids = e.target.checked ? data.map((ep) => ep.id) : [];
+    setSelectedIds(ids);
+  };
+
+  const allChecked = data ? data.length > 0 && selectedIds.length === data.length : false;
+  const indeterminate = data ? selectedIds.length > 0 && selectedIds.length < data.length : false;
+
+  // ── edit ──
+
+  const openEdit = (ep: Endpoint) => {
+    setEditing(ep);
+    setEditForm({ method: ep.method, path: ep.path, summary: ep.summary || "", description: ep.description || "" });
+    setEditOpen(true);
+  };
+
+  const handleEditSave = async () => {
+    if (!editing) return;
+    await updateEndpoint(editing.id, {
+      method: editForm.method, path: editForm.path,
+      summary: editForm.summary, description: editForm.description,
+    });
+    message.success("接口已更新");
+    setEditOpen(false); setEditing(null); load();
+  };
+
+  // ── delete ──
+
+  const handleDelete = async (id: number) => {
+    await deleteEndpoint(id);
+    message.success("接口已删除"); load();
   };
 
   if (error) return <ErrorBlock message={error} onRetry={load} />;
@@ -71,17 +114,71 @@ export function EndpointList() {
 
       {data.length === 0 ? <Empty message="暂无接口，请导入 OpenAPI 文档" /> : (
         <div className="soft-card" style={{ padding: 0 }}>
-          <Table<Endpoint> dataSource={data} rowKey="id" pagination={{ defaultPageSize: 10, pageSizeOptions: [5, 10, 15], showSizeChanger: true }}
+          <Table<Endpoint> dataSource={data} rowKey="id"
+            pagination={{ defaultPageSize: 10, pageSizeOptions: [5, 10, 15], showSizeChanger: true }}
             columns={[
-              { title: "方法", dataIndex: "method", width: 80, render: (v: string) => <code style={{ color: "#6F5ED6", fontWeight: 600 }}>{v}</code> },
-              { title: "路径", dataIndex: "path", render: (v: string) => <code>{v}</code> },
+              {
+                title: <Checkbox checked={allChecked} indeterminate={indeterminate} onChange={handleToggleAll} />,
+                width: 50,
+                render: (_, r) => (
+                  <Checkbox checked={r.enabled} onChange={(e) => handleToggleEnable(r, e.target.checked)} />
+                ),
+              },
+              { title: "方法", dataIndex: "method", width: 70, sorter: (a: Endpoint, b: Endpoint) => a.method.localeCompare(b.method),
+                render: (v: string) => <code style={{ color: "#6F5ED6", fontWeight: 600 }}>{v}</code> },
+              { title: "路径", dataIndex: "path", sorter: (a: Endpoint, b: Endpoint) => a.path.localeCompare(b.path),
+                render: (v: string) => <code>{v}</code> },
               { title: "摘要", dataIndex: "summary", width: 200, render: (v: string | null) => v || "-" },
-              { title: "标签", dataIndex: "tags", width: 160, render: (v: string[]) => (v || []).join(", ") || "-" },
-              { title: "启用", dataIndex: "enabled", width: 70, render: (v: boolean) => v ? "✓" : "✗" },
+              { title: "标签", dataIndex: "tags", width: 140, render: (v: string[]) => (v || []).join(", ") || "-" },
+              { title: "创建时间", dataIndex: "created_at", width: 150, sorter: (a: Endpoint, b: Endpoint) => a.created_at.localeCompare(b.created_at),
+                render: (v: string) => <code style={{ fontSize: 12 }}>{formatDateTime(v)}</code> },
+              {
+                title: "操作", width: 130,
+                render: (_, r) => (
+                  <Space size="small">
+                    <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(r)} />
+                    <Popconfirm title="确定删除？" onConfirm={() => handleDelete(r.id)}>
+                      <Button danger size="small" icon={<DeleteOutlined />} />
+                    </Popconfirm>
+                  </Space>
+                ),
+              },
             ]}
           />
         </div>
       )}
+
+      {/* edit modal */}
+      <Modal title="编辑接口" open={editOpen} onOk={handleEditSave}
+        onCancel={() => setEditOpen(false)} okText="保存" cancelText="取消" destroyOnClose width={640}>
+        <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+          <div style={{ display: "flex", gap: 12 }}>
+            <Select value={editForm.method} onChange={(v) => setEditForm({ ...editForm, method: v })} style={{ width: 110 }}
+              options={METHODS.map((m) => ({ value: m, label: m }))} />
+            <Input allowClear placeholder="路径" value={editForm.path}
+              onChange={(e) => setEditForm({ ...editForm, path: e.target.value })} style={{ flex: 1 }} />
+          </div>
+          <Input allowClear placeholder="摘要" value={editForm.summary}
+            onChange={(e) => setEditForm({ ...editForm, summary: e.target.value })} />
+          <Input.TextArea allowClear placeholder="描述" value={editForm.description}
+            onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} rows={3} />
+          {editing && (
+            <details style={{ marginTop: 4 }}>
+              <summary style={{ cursor: "pointer", color: "#6D6780", fontSize: 13 }}>Request / Response Schema</summary>
+              <div style={{ display: "flex", gap: 12, marginTop: 8 }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 12, color: "#9A94AD", marginBottom: 4 }}>Request Schema</div>
+                  <pre style={{ maxHeight: 200 }}>{JSON.stringify(editing.request_schema, null, 2)}</pre>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 12, color: "#9A94AD", marginBottom: 4 }}>Response Schema</div>
+                  <pre style={{ maxHeight: 200 }}>{JSON.stringify(editing.response_schema, null, 2)}</pre>
+                </div>
+              </div>
+            </details>
+          )}
+        </Space>
+      </Modal>
     </div>
   );
 }

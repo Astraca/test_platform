@@ -20,3 +20,6 @@ export function importApiSpec(
 export function listApiSpecs(projectId: number) {
   return api.get<ApiSpec[]>(`/api/projects/${projectId}/api-specs`);
 }
+export function deleteEndpoint(id: number) {
+  return api.delete(`/api/endpoints/${id}`);
+}

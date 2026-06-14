@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
@@ -63,3 +63,14 @@ def create_manual_endpoint(project_id: int, payload: EndpointCreate, db: DbSessi
     if project_service.get_project(db, project_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
     return endpoint_service.create_endpoint(db, project_id, payload)
+
+
+@router.delete("/endpoints/{endpoint_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_endpoint(endpoint_id: int, db: DbSession) -> Response:
+    """Delete an endpoint."""
+    ep = endpoint_service.get_endpoint(db, endpoint_id)
+    if ep is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Endpoint not found")
+    db.delete(ep)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
