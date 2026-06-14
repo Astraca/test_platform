@@ -31,7 +31,10 @@ def test_project_crud_flow(client: TestClient) -> None:
 
     overview_response = client.get(f"/api/projects/{project['id']}/overview")
     assert overview_response.status_code == 200
-    assert overview_response.json()["environment_count"] == 0
+    overview = overview_response.json()
+    assert overview["project_id"] == project["id"]
+    assert "pass_rate" in overview
+    assert "total_test_cases" in overview
 
     delete_response = client.delete(f"/api/projects/{project['id']}")
     assert delete_response.status_code == 204

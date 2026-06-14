@@ -56,11 +56,21 @@ class Project(Base):
         back_populates="project",
         cascade="all, delete-orphan",
     )
+    quality_metrics: Mapped[list["QualityMetric"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
+    code_scans: Mapped[list["CodeScanRun"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
 
 
 from app.models.api_spec import ApiSpec  # noqa: E402
+from app.models.code_scan import CodeScanRun  # noqa: E402
 from app.models.endpoint import Endpoint  # noqa: E402
 from app.models.environment import Environment  # noqa: E402
+from app.models.quality_metric import QualityMetric  # noqa: E402
 from app.models.test_case import TestCase  # noqa: E402
 from app.models.test_run import TestRun  # noqa: E402
 from app.models.test_suite import TestSuite  # noqa: E402

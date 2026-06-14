@@ -87,8 +87,8 @@ security    安全相关变更
 | HTTP Runner       | DONE | 已实现异步执行器、断言引擎、变量引擎、TestRun/TestResult |
 | Assertion Engine  | DONE | 已实现 10 种断言类型和结构化结果                        |
 | Variable Engine   | DONE | 已实现变量替换、5 级作用域和提取器                        |
-| Quality Dashboard | TODO | 待开发                                     |
-| Code Scan         | TODO | 待开发                                     |
+| Quality Dashboard | DONE | 已实现质量概览、趋势和指标计算                      |
+| Code Scan         | DONE | 已实现白名单命令扫描和结果持久化                     |
 | Test Pack Loader  | TODO | 待开发                                     |
 | AI 辅助模块           | TODO | 待开发                                     |
 
@@ -658,6 +658,71 @@ cd backend && uv run pytest         # 120 passed
 
 通过后端 Ruff 与 pytest 验证，覆盖 TestCase CRUD、AI pending_review 默认状态、审核/禁用/复制、跨项目 Endpoint 拒绝、TestSuite CRUD、添加用例、重排和跨项目用例拒绝。
 
+---
+
+### 2026-06-14：实现质量看板、代码质量扫描与数据迁移
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 实现 Quality Dashboard、Code Scan 和 Alembic 新增迁移 |
+| 状态 | DONE |
+| 变更类型 | feature / test / docs / infra |
+| 相关模块 | Backend / QualityMetric / CodeScanRun / Analyzers / Alembic |
+| 完成人 | Codex |
+| 关联分支 | main |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 新增 `QualityMetric` 与 `CodeScanRun` ORM 模型，更新 Project 关系链。
+2. 新增 `ProjectQualityOverview`、`QualityTrend`、`CodeScanCreate`、`CodeScanRead` 等 Pydantic Schema。
+3. 实现 `quality_metric_analyzer`，计算通过率、失败率、接口覆盖率、平均/P95 响应时间、慢接口数、断言通过率及质量趋势。
+4. 实现 `code_scan_service`，支持 ruff/pytest/coverage/frontend_lint 四种扫描类型，命令白名单化，捕获 stdout/stderr 并截断保存。
+5. 更新 `GET /api/projects/{project_id}/overview` 返回完整的 `ProjectQualityOverview`（替代旧版 ProjectOverview）。
+6. 新增 `GET /api/projects/{project_id}/quality-trend` 质量趋势 API。
+7. 新增 Code Scan CRUD API：触发扫描、列表、详情。
+8. 新增 Alembic `0002_add_quality_code_scan` 迁移，创建 `quality_metrics` 和 `code_scan_runs` 两张表。
+9. 新增 13 个单元测试（质量 6 个、代码扫描 6 个、项目概览更新 1 个），全部通过。
+
+#### 功能变化
+
+1. 项目概览从简单信息升级为完整质量仪表板数据源，可在一次请求中获取所有核心指标。
+2. 平台可以触发后端代码扫描（ruff/pytest），结果持久化并可追溯。
+3. 数据库迁移覆盖所有 13 张核心表。
+
+#### 影响范围
+
+1. `backend/app/models/quality_metric.py`、`code_scan.py` — 新增。
+2. `backend/app/schemas/quality.py`、`code_scan.py` — 新增。
+3. `backend/app/analyzers/quality_metric_analyzer.py` — 新增。
+4. `backend/app/services/quality_service.py`、`code_scan_service.py` — 新增。
+5. `backend/app/api/routes_quality.py`、`routes_code_scans.py` — 实现。
+6. `backend/app/api/routes_projects.py` — overview 改用 Quality 分析器。
+7. `backend/app/main.py` — 注册新路由。
+8. `backend/alembic/versions/0002_add_quality_code_scan.py` — 新增迁移。
+9. `backend/app/tests/unit/test_quality.py`、`test_code_scans.py` — 新增。
+10. `backend/app/tests/unit/test_projects.py` — 适配新版 overview。
+11. `docs/WORKLOG.md` — 更新。
+
+#### 验证结果
+
+```bash
+cd backend && uv run ruff check .  # All checks passed!
+cd backend && uv run pytest         # 133 passed
+```
+
+#### 遗留问题
+
+1. 代码扫描目标路径默认为当前工作目录，后续需支持配置项目级 target_path。
+2. 质量指标当前仅在手动调用时计算，未在每次 TestRun 完成时自动触发。
+3. 前端质量看板页面尚未开发，后端 API 已就绪。
+
+#### 后续任务
+
+1. 开发前端质量看板和代码扫描页面。
+2. 开发 Test Pack Loader。
+3. 开发 AI 辅助模块。
+
 ## 6. 设计决策记录
 
 ### 决策记录模板
@@ -709,8 +774,8 @@ cd backend && uv run pytest         # 120 passed
 | P0  | 实现 TestCase 模块      | DONE | Endpoint 模块                | 测试用例管理                       |
 | P0  | 实现 TestSuite 模块     | DONE | TestCase 模块                | 测试套件管理                       |
 | P0  | 实现 HTTP Runner      | DONE | TestCase 模块                | 测试执行核心                       |
-| P1  | 实现质量看板              | TODO | TestRun/TestResult         | 质量指标展示                       |
-| P1  | 实现 Code Scan        | TODO | Project 模块                 | Ruff / pytest 扫描             |
+| P1  | 实现质量看板              | DONE | TestRun/TestResult         | 质量指标展示                       |
+| P1  | 实现 Code Scan        | DONE | Project 模块                 | Ruff / pytest 扫描             |
 | P2  | 实现 Test Pack Loader | TODO | TestCase/TestSuite/Fixture | 测试包导入                        |
 | P3  | 实现 AI 用例生成          | TODO | Endpoint/TestCase          | AI 辅助测试设计                    |
 

@@ -11,9 +11,11 @@ from app.db.base import Base
 from app.main import app
 from app.models import (
     ApiSpec,
+    CodeScanRun,
     Endpoint,
     Environment,
     Project,
+    QualityMetric,
     TestCase,
     TestResult,
     TestRun,
@@ -52,9 +54,11 @@ def client(db_session: Session) -> Generator[TestClient]:
 
 __all__ = [
     "ApiSpec",
+    "CodeScanRun",
     "Endpoint",
     "Environment",
     "Project",
+    "QualityMetric",
     "TestCase",
     "TestResult",
     "TestRun",

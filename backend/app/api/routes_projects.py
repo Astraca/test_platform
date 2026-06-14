@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
-from app.schemas.project import ProjectCreate, ProjectOverview, ProjectRead, ProjectUpdate
-from app.services import project_service
+from app.schemas.project import ProjectCreate, ProjectRead, ProjectUpdate
+from app.schemas.quality import ProjectQualityOverview
+from app.services import project_service, quality_service
 from app.services.project_service import ProjectNameAlreadyExistsError
 
 router = APIRouter(prefix="/api", tags=["projects"])
@@ -60,13 +61,9 @@ def delete_project(project_id: int, db: DbSession) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@router.get("/projects/{project_id}/overview", response_model=ProjectOverview)
-def get_project_overview(project_id: int, db: DbSession) -> ProjectOverview:
-    """Get a minimal project overview."""
-    project = project_service.get_project(db, project_id)
-    if project is None:
+@router.get("/projects/{project_id}/overview", response_model=ProjectQualityOverview)
+def get_project_overview(project_id: int, db: DbSession) -> ProjectQualityOverview:
+    """Get the quality overview for a project."""
+    if project_service.get_project(db, project_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
-    return ProjectOverview(
-        project=ProjectRead.model_validate(project),
-        environment_count=project_service.count_project_environments(db, project_id),
-    )
+    return quality_service.get_project_overview(db, project_id)
