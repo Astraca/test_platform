@@ -5,7 +5,7 @@ import { PlusOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import { listEnvironments, createEnvironment, updateEnvironment, deleteEnvironment, setDefaultEnvironment } from "../api/environments";
 import type { Environment } from "../types/models";
 import { Loading, ErrorBlock, Empty } from "../components";
-import { authTypeLabel } from "../utils/labels";
+import { authTypeLabel, formatDateTime } from "../utils/labels";
 
 type AuthType = "none" | "bearer_token" | "api_key_header" | "cookie" | "basic_auth";
 
@@ -230,10 +230,14 @@ export function EnvironmentList() {
               style: { textAlign: "center" },
             }}
             columns={[
-              { title: "名称", dataIndex: "name", width: 120 },
-              { title: "Base URL", dataIndex: "base_url", width: 200, render: (v: string) => <code style={{ fontSize: 12 }}>{v}</code> },
-              { title: "认证", dataIndex: "auth_type", width: 110, render: (v: string) => authTypeLabel(v) },
+              { title: "名称", dataIndex: "name", width: 120, sorter: (a: Environment, b: Environment) => a.name.localeCompare(b.name) },
+              { title: "Base URL", dataIndex: "base_url", width: 220, sorter: (a: Environment, b: Environment) => a.base_url.localeCompare(b.base_url),
+                render: (v: string) => <code style={{ fontSize: 12 }}>{v}</code> },
+              { title: "认证", dataIndex: "auth_type", width: 110, sorter: (a: Environment, b: Environment) => a.auth_type.localeCompare(b.auth_type),
+                render: (v: string) => authTypeLabel(v) },
               { title: "凭据", width: 180, render: (_, r) => <MaskedAuthCell env={r} /> },
+              { title: "创建时间", dataIndex: "created_at", width: 160, sorter: (a: Environment, b: Environment) => a.created_at.localeCompare(b.created_at),
+                render: (v: string) => <code style={{ fontSize: 12 }}>{formatDateTime(v)}</code> },
               { title: "默认", width: 80, render: (_, r) => (
                 <Switch size="small" checked={r.is_default} disabled={r.is_default}
                   onChange={() => handleSetDefault(r)} />
