@@ -82,8 +82,8 @@ security    安全相关变更
 | Project 模块        | DONE | 已实现通用 Project CRUD API 与 overview 占位统计 |
 | Environment 模块    | DONE | 已实现 Environment CRUD、默认环境切换与认证配置脱敏 |
 | OpenAPI 导入        | DONE | 已支持 OpenAPI JSON/YAML 导入并生成 Endpoint |
-| TestCase 模块       | TODO | 待开发                                     |
-| TestSuite 模块      | TODO | 待开发                                     |
+| TestCase 模块       | DONE | 已实现 TestCase/TestStep 管理、审核、禁用和复制 |
+| TestSuite 模块      | DONE | 已实现 TestSuite 管理、添加用例与重排 |
 | HTTP Runner       | TODO | 待开发                                     |
 | Assertion Engine  | TODO | 待开发                                     |
 | Variable Engine   | TODO | 待开发                                     |
@@ -358,6 +358,74 @@ cd backend && uv run pytest
 
 ---
 
+### 2026-06-14：实现 TestCase 与 TestSuite 管理模块
+
+| 字段   | 内容                              |
+| ---- | ------------------------------- |
+| 任务名称 | 实现 TestCase、TestStep 与 TestSuite 后端管理 API |
+| 状态   | DONE                            |
+| 变更类型 | feature / test / docs           |
+| 相关模块 | backend / TestCase / TestSuite / docs |
+| 完成人  | Codex                           |
+| 关联分支 | main                            |
+| 关联提交 | 本次提交后在最终回复说明                      |
+
+#### 完成内容
+
+1. 新增 SQLAlchemy `TestCase`、`TestStep`、`TestSuite`、`TestSuiteCase` ORM 模型。
+2. 新增 TestCase/TestStep 与 TestSuite Pydantic schema。
+3. 新增 TestCase 创建、列表、详情、更新、删除、审核、禁用和复制 API。
+4. 新增 TestSuite 创建、列表、详情、更新、删除、添加用例和重排用例 API。
+5. AI 生成用例创建和更新时强制进入 `pending_review` 状态。
+6. TestStep 的请求、断言、提取器、文件引用等业务差异保存在 JSON 弹性结构中。
+7. 新增 TestCase 与 TestSuite API 单元测试。
+
+#### 功能变化
+
+1. 平台可以维护接口测试用例和多步骤流程用例。
+2. 平台可以维护测试套件并配置用例执行顺序。
+3. 资产管理阶段不执行测试，执行能力留给 HTTP Runner 模块。
+
+#### 影响范围
+
+1. `backend/app/models/`。
+2. `backend/app/schemas/`。
+3. `backend/app/services/`。
+4. `backend/app/api/routes_test_cases.py`。
+5. `backend/app/api/routes_test_suites.py`。
+6. `backend/app/tests/`。
+7. `docs/WORKLOG.md`。
+
+#### 测试情况
+
+已运行：
+
+```bash
+cd backend && uv run ruff check .
+cd backend && uv run pytest
+```
+
+结果：
+
+```text
+后端 Ruff 通过。
+后端 pytest 通过：13 passed，存在 FastAPI/TestClient 依赖链 deprecation warning。
+```
+
+#### 遗留问题
+
+1. 尚未创建 Alembic migration，真实 PostgreSQL 初始化仍需补迁移。
+2. `POST /api/test-cases/{case_id}/run` 与 `POST /api/test-suites/{suite_id}/run` 暂未实现，等待 HTTP Runner 模块。
+3. 断言和提取器结构当前仅作为 JSON 资产保存，后续需由 Assertion Engine 与 Variable Engine 校验和执行。
+
+#### 后续动作
+
+1. 接入 Alembic 并生成已有 ORM 模型迁移。
+2. 开发 Assertion Engine 与 Variable Engine。
+3. 开发 HTTP Runner 并接入 TestCase/TestSuite 执行入口。
+
+---
+
 ## 5. 功能变更记录
 
 ### 变更记录模板
@@ -484,6 +552,37 @@ cd backend && uv run pytest
 
 通过后端 Ruff 与 pytest 验证，覆盖 JSON/YAML 导入、Endpoint 生成、method/tag/enabled 筛选、手动 Endpoint 创建更新和无效 OpenAPI 错误处理。
 
+### 2026-06-14：新增 TestCase 与 TestSuite 后端 API
+
+| 字段 | 内容 |
+|---|---|
+| 变更类型 | feature / test / docs |
+| 影响模块 | Backend / TestCase / TestSuite |
+| 变更原因 | MVP 需要维护测试用例、测试步骤和测试套件资产 |
+| 变更前行为 | 平台可以管理项目、环境和接口资产，但不能维护测试资产 |
+| 变更后行为 | 支持 TestCase/TestStep 管理、审核、禁用、复制，以及 TestSuite 管理、添加用例和重排 |
+| 是否影响数据库 | 是，新增 ORM 模型，未新增迁移文件 |
+| 是否影响 API | 是，新增 TestCase 与 TestSuite REST API |
+| 是否影响前端 | 否 |
+| 是否影响 Test Pack | 否 |
+| 是否需要迁移 | 是，后续需补 Alembic 迁移 |
+| 是否更新测试 | 是，新增后端 API 单元测试 |
+| 是否更新文档 | 是，更新 WORKLOG |
+
+#### 详细说明
+
+新增通用测试资产管理能力。TestCase 关联 Project 和可选 Endpoint，TestStep 保存 HTTP 请求配置、断言、提取器和文件引用。TestSuite 通过 TestSuiteCase 关联用例并维护执行顺序。AI 生成用例默认进入 `pending_review`，不会直接变为 approved。
+
+#### 风险
+
+1. 尚未接入 Assertion Engine 和 Variable Engine，断言/提取器暂只保存不执行。
+2. 尚未接入 HTTP Runner，run 接口暂未实现。
+3. 尚未接入 Alembic，真实数据库仍需迁移支持。
+
+#### 验证方式
+
+通过后端 Ruff 与 pytest 验证，覆盖 TestCase CRUD、AI pending_review 默认状态、审核/禁用/复制、跨项目 Endpoint 拒绝、TestSuite CRUD、添加用例、重排和跨项目用例拒绝。
+
 ## 6. 设计决策记录
 
 ### 决策记录模板
@@ -532,7 +631,8 @@ cd backend && uv run pytest
 | P0  | 实现 Project 模块       | DONE | 后端项目骨架                     | 被测项目管理                       |
 | P0  | 实现 Environment 模块   | DONE | Project 模块                 | 测试环境管理                       |
 | P0  | 实现 OpenAPI 导入       | DONE | Project 模块                 | 接口资产导入                       |
-| P0  | 实现 TestCase 模块      | TODO | Endpoint 模块                | 测试用例管理                       |
+| P0  | 实现 TestCase 模块      | DONE | Endpoint 模块                | 测试用例管理                       |
+| P0  | 实现 TestSuite 模块     | DONE | TestCase 模块                | 测试套件管理                       |
 | P0  | 实现 HTTP Runner      | TODO | TestCase 模块                | 测试执行核心                       |
 | P1  | 实现质量看板              | TODO | TestRun/TestResult         | 质量指标展示                       |
 | P1  | 实现 Code Scan        | TODO | Project 模块                 | Ruff / pytest 扫描             |

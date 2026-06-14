@@ -44,8 +44,18 @@ class Project(Base):
         back_populates="project",
         cascade="all, delete-orphan",
     )
+    test_cases: Mapped[list["TestCase"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
+    test_suites: Mapped[list["TestSuite"]] = relationship(
+        back_populates="project",
+        cascade="all, delete-orphan",
+    )
 
 
 from app.models.api_spec import ApiSpec  # noqa: E402
 from app.models.endpoint import Endpoint  # noqa: E402
 from app.models.environment import Environment  # noqa: E402
+from app.models.test_case import TestCase  # noqa: E402
+from app.models.test_suite import TestSuite  # noqa: E402

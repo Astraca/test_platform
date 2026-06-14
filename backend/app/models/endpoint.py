@@ -48,7 +48,9 @@ class Endpoint(Base):
 
     project: Mapped["Project"] = relationship(back_populates="endpoints")
     api_spec: Mapped["ApiSpec | None"] = relationship(back_populates="endpoints")
+    test_cases: Mapped[list["TestCase"]] = relationship(back_populates="endpoint")
 
 
 from app.models.api_spec import ApiSpec  # noqa: E402
 from app.models.project import Project  # noqa: E402
+from app.models.test_case import TestCase  # noqa: E402

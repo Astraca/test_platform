@@ -9,7 +9,16 @@ from sqlalchemy.pool import StaticPool
 from app.api.deps import get_db_session
 from app.db.base import Base
 from app.main import app
-from app.models import ApiSpec, Endpoint, Environment, Project
+from app.models import (
+    ApiSpec,
+    Endpoint,
+    Environment,
+    Project,
+    TestCase,
+    TestStep,
+    TestSuite,
+    TestSuiteCase,
+)
 
 
 @pytest.fixture
@@ -39,4 +48,13 @@ def client(db_session: Session) -> Generator[TestClient]:
     app.dependency_overrides.clear()
 
 
-__all__ = ["ApiSpec", "Endpoint", "Environment", "Project"]
+__all__ = [
+    "ApiSpec",
+    "Endpoint",
+    "Environment",
+    "Project",
+    "TestCase",
+    "TestStep",
+    "TestSuite",
+    "TestSuiteCase",
+]
