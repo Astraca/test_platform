@@ -144,23 +144,25 @@ export function EndpointList() {
               accept=".json,.yaml,.yml"
               showUploadList={false}
               beforeUpload={(file) => {
+                const loadFile = () => {
+                  const reader = new FileReader();
+                  reader.onload = (e) => {
+                    setSpecContent(e.target?.result as string || "");
+                    message.success(`已加载 ${file.name}`);
+                  };
+                  reader.readAsText(file);
+                };
                 if (specContent.trim()) {
                   Modal.confirm({
                     title: "覆盖确认",
-                    content: "当前编辑区已有内容，上传文件将覆盖现有内容，是否继续？",
+                    content: `当前编辑区已有内容，上传 ${file.name} 将覆盖现有内容，是否继续？`,
                     okText: "覆盖",
                     cancelText: "取消",
-                    onOk: () => {
-                      const reader = new FileReader();
-                      reader.onload = (e) => setSpecContent(e.target?.result as string || "");
-                      reader.readAsText(file);
-                    },
+                    onOk: loadFile,
                   });
-                  return false;
+                } else {
+                  loadFile();
                 }
-                const reader = new FileReader();
-                reader.onload = (e) => setSpecContent(e.target?.result as string || "");
-                reader.readAsText(file);
                 return false;
               }}
             >
