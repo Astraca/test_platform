@@ -115,7 +115,7 @@ export function TestCaseList() {
     priority: "",
   });
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(5);
 
   // New case
   const [newName, setNewName] = useState("");
@@ -165,18 +165,24 @@ export function TestCaseList() {
       return;
     }
     try {
-      await createTestCase(pid, {
+      const created = await createTestCase(pid, {
         name: newName.trim(),
-        case_type: "api",
         source: "manual",
-        steps: [{
-          step_order: 1, name: "步骤 1", method: "GET", path: "/",
-          assertions: [{ type: "status_code", operator: "eq", expected: 200 }],
-        }],
+        steps: [],
       });
       setNewName("");
-      message.success("用例已创建");
-      load();
+      message.success("用例已创建，请完善类型、优先级和步骤");
+      // Refresh list and open edit drawer for the new case
+      const params: Record<string, string> = { page: "1", page_size: String(pageSize) };
+      const res = await listTestCases(pid, params);
+      setData(res.items);
+      setTotal(res.total);
+      // Find the newly created case in the list
+      const fresh = res.items.find((tc) => tc.id === created.id);
+      if (fresh) {
+        setEditCase(fresh);
+        setEditOpen(true);
+      }
     } catch (e) {
       message.error(`创建失败：${(e as Error).message}`);
     }
@@ -487,7 +493,7 @@ export function TestCaseList() {
               pageSize: pageSize,
               total: total,
               showSizeChanger: true,
-              pageSizeOptions: [5, 10, 15, 20],
+              pageSizeOptions: [5, 10, 15],
               showTotal: (t: number) => `共 ${t} 条测试用例`,
               onChange: (p, ps) => {
                 setPage(p);
