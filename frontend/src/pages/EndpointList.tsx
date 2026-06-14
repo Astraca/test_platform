@@ -121,7 +121,9 @@ export function EndpointList() {
                 title: <Checkbox checked={allChecked} indeterminate={indeterminate} onChange={handleToggleAll} />,
                 width: 50,
                 render: (_, r) => (
-                  <Checkbox checked={r.enabled} onChange={(e) => handleToggleEnable(r, e.target.checked)} />
+                  <span onClick={() => handleToggleEnable(r, !r.enabled)} style={{ cursor: "pointer", fontSize: 16, userSelect: "none" }}>
+                    {r.enabled ? <span style={{ color: "#5BB98C" }}>✔</span> : <span style={{ color: "#E76F7A" }}>✘</span>}
+                  </span>
                 ),
               },
               { title: "方法", dataIndex: "method", width: 70, sorter: (a: Endpoint, b: Endpoint) => a.method.localeCompare(b.method),
