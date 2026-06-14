@@ -68,16 +68,31 @@ body {
 }
 
 /* Ant Design overlay scrollbars (Select dropdown, Dropdown menu, etc.) */
-.ant-select-dropdown ::-webkit-scrollbar-thumb,
-.ant-dropdown-menu ::-webkit-scrollbar-thumb,
+.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar,
+.ant-dropdown-menu::-webkit-scrollbar,
+.ant-drawer-body::-webkit-scrollbar,
+.ant-modal-body::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-track,
+.ant-dropdown-menu::-webkit-scrollbar-track,
+.ant-drawer-body::-webkit-scrollbar-track,
+.ant-modal-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-thumb,
+.ant-dropdown-menu::-webkit-scrollbar-thumb,
 .ant-drawer-body::-webkit-scrollbar-thumb,
 .ant-modal-body::-webkit-scrollbar-thumb {
   background: #cebeff;
   border-radius: 3px;
 }
 
-.ant-select-dropdown ::-webkit-scrollbar-thumb:hover,
-.ant-dropdown-menu ::-webkit-scrollbar-thumb:hover,
+.ant-select-dropdown .rc-virtual-list-holder::-webkit-scrollbar-thumb:hover,
+.ant-dropdown-menu::-webkit-scrollbar-thumb:hover,
 .ant-drawer-body::-webkit-scrollbar-thumb:hover,
 .ant-modal-body::-webkit-scrollbar-thumb:hover {
   background: #9B8AE8;

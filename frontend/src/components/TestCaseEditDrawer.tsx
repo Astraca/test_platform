@@ -70,6 +70,8 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
   const [steps, setSteps] = useState<TestStep[]>([]);
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [saving, setSaving] = useState(false);
+  // Raw JSON text per step index (so typing isn't blocked by JSON.parse failures)
+  const [rawBodyTexts, setRawBodyTexts] = useState<Record<number, string>>({});
 
   useEffect(() => {
     if (open && testCase) {
@@ -80,7 +82,25 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
       setEndpointId(testCase.endpoint_id);
       setTags(testCase.tags || []);
       // Deep-clone steps so we don't mutate original
-      setSteps(testCase.steps.map((s) => ({ ...s, headers: { ...s.headers }, query_params: { ...s.query_params }, request_body: { ...s.request_body }, form_data: { ...s.form_data }, file_refs: { ...s.file_refs }, assertions: s.assertions.map((a) => ({ ...a })), extractors: s.extractors.map((e) => ({ ...e })) })));
+      const cloned = testCase.steps.map((s) => ({
+        ...s,
+        headers: { ...s.headers },
+        query_params: { ...s.query_params },
+        request_body: { ...s.request_body },
+        form_data: { ...s.form_data },
+        file_refs: { ...s.file_refs },
+        assertions: s.assertions.map((a) => ({ ...a })),
+        extractors: s.extractors.map((e) => ({ ...e })),
+      }));
+      setSteps(cloned);
+      // Init raw body texts from existing request_body
+      const texts: Record<number, string> = {};
+      cloned.forEach((s, i) => {
+        if (s.request_body && typeof s.request_body === "object" && Object.keys(s.request_body).length > 0) {
+          texts[i] = JSON.stringify(s.request_body, null, 2);
+        }
+      });
+      setRawBodyTexts(texts);
       // Load endpoints for selector
       listEndpoints(testCase.project_id).then(setEndpoints).catch(() => setEndpoints([]));
     }
@@ -88,6 +108,31 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
 
   const handleSave = async () => {
     if (!name.trim()) { message.warning("请输入用例名称"); return; }
+    // Finalize any unparsed JSON in raw body texts
+    const finalSteps = steps.map((s, i) => {
+      const raw = (rawBodyTexts[i] || "").trim();
+      let body = s.request_body;
+      if (raw) {
+        try { body = JSON.parse(raw); } catch { /* keep existing body */ }
+      } else {
+        body = {};
+      }
+      return {
+        step_order: i + 1,
+        name: s.name,
+        method: s.method,
+        path: s.path,
+        headers: s.headers,
+        query_params: s.query_params,
+        request_body: body,
+        form_data: s.form_data,
+        file_refs: s.file_refs,
+        assertions: s.assertions,
+        extractors: s.extractors,
+        continue_on_failure: s.continue_on_failure,
+        timeout_seconds: s.timeout_seconds,
+      };
+    });
     setSaving(true);
     try {
       await updateTestCase(testCase.id, {
@@ -97,21 +142,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
         priority,
         endpoint_id: endpointId,
         tags,
-        steps: steps.map((s, i) => ({
-          step_order: i + 1,
-          name: s.name,
-          method: s.method,
-          path: s.path,
-          headers: s.headers,
-          query_params: s.query_params,
-          request_body: s.request_body,
-          form_data: s.form_data,
-          file_refs: s.file_refs,
-          assertions: s.assertions,
-          extractors: s.extractors,
-          continue_on_failure: s.continue_on_failure,
-          timeout_seconds: s.timeout_seconds,
-        })),
+        steps: finalSteps,
       });
       message.success("用例已保存");
       onSaved();
@@ -229,22 +260,18 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
               value={endpointId}
               onChange={setEndpointId}
               filterOption={(input, option) => {
-                const label = option?.label as string || "";
-                return label.toLowerCase().includes(input.toLowerCase());
+                const searchText = (option?.searchtext as string) || "";
+                return searchText.toLowerCase().includes(input.toLowerCase());
               }}
-              optionRender={(option) => {
-                const ep = endpoints.find((e) => e.id === option.value);
-                if (!ep) return option.label;
-                return (
+              options={endpoints.map((ep) => ({
+                value: ep.id,
+                searchtext: `${ep.method} ${ep.path}`,
+                label: (
                   <span style={{ display: "inline-flex", alignItems: "center" }}>
                     {methodCode(ep.method)}
                     <code style={{ fontSize: 13 }}>{ep.path}</code>
                   </span>
-                );
-              }}
-              options={endpoints.map((ep) => ({
-                value: ep.id,
-                label: `${ep.method} ${ep.path}`,
+                ),
               }))}
             />
           </Form.Item>
@@ -295,11 +322,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
               value={step.method}
               onChange={(v) => updateStep(idx, { method: v })}
               style={{ width: 100 }}
-              optionRender={(option) => {
-                const m = option.value as string;
-                return methodCode(m);
-              }}
-              options={METHODS.map((m) => ({ value: m, label: m }))}
+              options={METHODS.map((m) => ({ value: m, label: methodCode(m) }))}
             />
             <Input
               size="small"
@@ -322,15 +345,15 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
               size="small"
               rows={3}
               placeholder='{"key": "value"}'
-              value={typeof step.request_body === "object" && Object.keys(step.request_body).length > 0
-                ? JSON.stringify(step.request_body, null, 2)
-                : ""}
+              value={rawBodyTexts[idx] ?? ""}
               onChange={(e) => {
+                const text = e.target.value;
+                setRawBodyTexts({ ...rawBodyTexts, [idx]: text });
                 try {
-                  const parsed = e.target.value.trim() ? JSON.parse(e.target.value) : {};
+                  const parsed = text.trim() ? JSON.parse(text) : {};
                   updateStep(idx, { request_body: parsed });
                 } catch {
-                  // Allow editing even if JSON is invalid; save will catch it
+                  // Keep raw text even when JSON is incomplete; parse on save
                 }
               }}
               style={{ fontFamily: "monospace", fontSize: 12, marginTop: 4 }}
