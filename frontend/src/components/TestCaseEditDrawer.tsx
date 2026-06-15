@@ -61,21 +61,21 @@ const METHOD_COLORS: Record<string, string> = {
 function methodCode(m: string) {
   const c = METHOD_COLORS[m] || "#6b7280";
   return (
-    <span style={{ display: "inline-flex", alignItems: "center" }}>
-      <code
-        style={{
-          background: c,
-          color: "#fff",
-          padding: "1px 7px",
-          borderRadius: 4,
-          fontWeight: 700,
-          fontSize: 11,
-          lineHeight: "18px",
-        }}
-      >
-        {m}
-      </code>
-    </span>
+    <code
+      style={{
+        background: c,
+        color: "#fff",
+        padding: "2px 8px",
+        borderRadius: 4,
+        fontWeight: 700,
+        fontSize: 11,
+        lineHeight: "18px",
+        display: "inline-block",
+        verticalAlign: "middle",
+      }}
+    >
+      {m}
+    </code>
   );
 }
 
