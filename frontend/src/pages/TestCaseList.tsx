@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams } from "react-router-dom";
 import {
   Table,
@@ -47,7 +47,8 @@ import {
   Empty,
   TestCaseEditDrawer,
 } from "../components";
-import { formatDateTime } from "../utils/labels";
+import { formatDateTime, caseTypeLabel, statusLabel, sourceLabel } from "../utils/labels";
+import { filterByKeyword } from "../utils/search";
 
 const STATUSES = ["draft", "pending_review", "approved", "disabled"];
 const SOURCES = ["manual", "ai_generated", "imported", "testpack"];
@@ -106,7 +107,6 @@ export function TestCaseList() {
   const pid = Number(projectId);
 
   const [data, setData] = useState<TestCase[]>([]);
-  const [total, setTotal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -119,7 +119,33 @@ export function TestCaseList() {
     priority: "",
   });
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(200);
+  const [searchText, setSearchText] = useState("");
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Local keyword filter (MVP frontend search)
+  const filteredData = filterByKeyword(data, searchText, (tc) => [
+    tc.name,
+    tc.description ?? "",
+    tc.case_type,
+    caseTypeLabel(tc.case_type),
+    tc.source,
+    sourceLabel(tc.source),
+    tc.status,
+    statusLabel(tc.status),
+    (tc.tags ?? []).join(" "),
+    tc.endpoint_method ?? "",
+    tc.endpoint_path ?? "",
+  ]);
+
+  const handleSearchChange = (v: string) => {
+    setFilter((f) => ({ ...f, keyword: v }));
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setSearchText(v);
+      setPage(1);
+    }, 300);
+  };
 
   // Edit drawer
   const [detailOpen, setDetailOpen] = useState(false);
@@ -138,7 +164,6 @@ export function TestCaseList() {
       page: String(page),
       page_size: String(pageSize),
     };
-    if (filter.keyword) params.keyword = filter.keyword;
     if (filter.status) params.status = filter.status;
     if (filter.source) params.source = filter.source;
     if (filter.case_type) params.case_type = filter.case_type;
@@ -147,17 +172,16 @@ export function TestCaseList() {
     listTestCases(pid, params)
       .then((res) => {
         setData(res.items);
-        setTotal(res.total);
         setError(null);
       })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [pid, filter, page, pageSize]);
+  }, [pid, filter.status, filter.source, filter.case_type, filter.priority, page, pageSize]);
 
   useEffect(() => { load(); }, [load]);
 
-  // Reset to page 1 when filters change
-  useEffect(() => { setPage(1); }, [filter]);
+  // Reset to page 1 when dropdown filters change (not keyword)
+  useEffect(() => { setPage(1); }, [filter.status, filter.source, filter.case_type, filter.priority]);
 
   // ── Actions ───────────────────────────────────────────────────────────
 
@@ -173,7 +197,6 @@ export function TestCaseList() {
       const params: Record<string, string> = { page: "1", page_size: String(pageSize) };
       const res = await listTestCases(pid, params);
       setData(res.items);
-      setTotal(res.total);
       // Find the newly created case in the list
       const fresh = res.items.find((tc) => tc.id === created.id);
       if (fresh) {
@@ -430,7 +453,7 @@ export function TestCaseList() {
             allowClear
             placeholder="搜索用例名称或描述…"
             value={filter.keyword}
-            onChange={(e) => setFilter({ ...filter, keyword: e.target.value })}
+            onChange={(e) => handleSearchChange(e.target.value)}
             style={{ width: 200 }}
           />
           <Select
@@ -477,18 +500,20 @@ export function TestCaseList() {
       {/* Table */}
       {!loading && data.length === 0 ? (
         <Empty message="暂无测试用例" />
+      ) : !loading && filteredData.length === 0 ? (
+        <Empty message="暂无匹配的用例" />
       ) : (
         <div className="soft-card" style={{ padding: 0 }}>
           <Table<TestCase>
-            dataSource={data}
+            dataSource={filteredData}
             rowKey="id"
             loading={loading}
             pagination={{
               current: page,
               pageSize: pageSize,
-              total: total,
+              total: filteredData.length,
               showSizeChanger: true,
-              pageSizeOptions: [5, 10, 15],
+              pageSizeOptions: [10, 20, 50],
               showTotal: (t: number) => `共 ${t} 条测试用例`,
               onChange: (p, ps) => {
                 setPage(p);

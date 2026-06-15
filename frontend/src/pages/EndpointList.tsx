@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { Table, Select, Button, Space, Modal, Input, Popconfirm, Upload, Tag, message } from "antd";
 import { ImportOutlined, EditOutlined, DeleteOutlined, CheckCircleFilled, CloseCircleFilled, MinusCircleFilled, ApartmentOutlined, DownloadOutlined, UploadOutlined, FormatPainterOutlined, ClearOutlined, EyeOutlined } from "@ant-design/icons";
@@ -10,6 +10,7 @@ import type { OpenApiLang } from "../utils/openapiContent";
 import type { Endpoint } from "../types/models";
 import { Loading, ErrorBlock, Empty } from "../components";
 import { formatDateTime } from "../utils/labels";
+import { filterByKeyword } from "../utils/search";
 import { api } from "../api/client";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
@@ -31,6 +32,8 @@ export function EndpointList() {
   const [data, setData] = useState<Endpoint[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState({ method: "", tag: "", search: "" });
+  const [keyword, setKeyword] = useState("");
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const [specContent, setSpecContent] = useState("");
   const [specLang, setSpecLang] = useState<OpenApiLang>("yaml");
@@ -57,10 +60,20 @@ export function EndpointList() {
     const params: Record<string, string> = {};
     if (filter.method) params.method = filter.method;
     if (filter.tag) params.tag = filter.tag;
-    if (filter.search) params.path = filter.search;
     listEndpoints(pid, params).then(setData).catch((e) => setError(e.message));
   };
   useEffect(load, [pid, filter]);
+
+  // Local keyword filter (MVP frontend search)
+  const filteredData = data
+    ? filterByKeyword(data, keyword, (ep) => [ep.method, ep.path, ep.summary ?? "", (ep.tags ?? []).join(" ")])
+    : null;
+
+  const handleSearchChange = (v: string) => {
+    setFilter((f) => ({ ...f, search: v }));
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => setKeyword(v), 300);
+  };
 
   // ── import helpers ──
 
@@ -290,12 +303,12 @@ export function EndpointList() {
             return { value: m, label: <code style={{ background: cmap[m] || "#6b7280", color: "#fff", padding: "2px 8px", borderRadius: 4, fontWeight: 700, fontSize: 11 }}>{m}</code> };
           })} />
         <Input allowClear placeholder="搜索路径…" value={filter.search}
-          onChange={(e) => setFilter({ ...filter, search: e.target.value })} style={{ width: 240 }} />
+          onChange={(e) => handleSearchChange(e.target.value)} style={{ width: 240 }} />
       </Space>
 
-      {data.length === 0 ? <Empty message="暂无接口，请导入 OpenAPI 文档" /> : (
+      {!data ? <Loading /> : data.length === 0 ? <Empty message="暂无接口，请导入 OpenAPI 文档" /> : filteredData!.length === 0 ? <Empty message="暂无匹配的接口" /> : (
         <div className="soft-card" style={{ padding: 0 }}>
-          <Table<Endpoint> dataSource={data} rowKey="id"
+          <Table<Endpoint> dataSource={filteredData!} rowKey="id"
             pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10, 15], showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条接口` }}
             columns={[
               {
