@@ -48,7 +48,8 @@ import {
   SuiteTypeChip,
   JsonCodeEditor,
 } from "../components";
-import { formatDateTime, suiteStatusLabel } from "../utils/labels";
+import { formatDateTime, suiteStatusLabel, suiteTypeLabel, sourceLabel } from "../utils/labels";
+import { filterByKeyword } from "../utils/search";
 
 const RUNNER_READY = false;
 
@@ -92,10 +93,21 @@ export function TestSuiteList() {
   const [data, setData] = useState<TestSuite[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [page] = useState(1);
-  const [pageSize] = useState(50);
   const [keyword, setKeyword] = useState("");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Filter locally — full list → keyword → result
+  const filteredData = filterByKeyword(data, keyword, (s) => [
+    s.name,
+    s.description ?? "",
+    s.suite_type,
+    suiteTypeLabel(s.suite_type),
+    s.source,
+    sourceLabel(s.source),
+    s.status,
+    suiteStatusLabel(s.status),
+    (s.tags ?? []).join(" "),
+  ]);
 
   // Create / Edit drawer
   const [editOpen, setEditOpen] = useState(false);
@@ -122,11 +134,12 @@ export function TestSuiteList() {
 
   const load = useCallback(() => {
     setLoading(true);
-    listTestSuites(pid, { keyword: keyword || "", page: String(page), page_size: String(pageSize) })
+    // Load all suites; frontend filters by keyword (MVP policy)
+    listTestSuites(pid, { page: "1", page_size: "200" })
       .then((res) => { setData(res.items); setError(null); })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
-  }, [pid, page, pageSize, keyword]);
+  }, [pid]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -331,10 +344,12 @@ export function TestSuiteList() {
 
       {/* Suite cards */}
       {!loading && data.length === 0 ? (
-        <Empty message={keyword ? "暂无匹配的测试套件" : "暂无测试套件"} />
+        <Empty message="暂无测试套件" />
+      ) : !loading && filteredData.length === 0 ? (
+        <Empty message="暂无匹配的测试套件" />
       ) : (
         <>
-          {data.map((s) => (
+          {filteredData.map((s) => (
             <div key={s.id} className="soft-card" style={{ marginBottom: 16, padding: 24 }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
