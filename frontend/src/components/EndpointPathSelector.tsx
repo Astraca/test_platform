@@ -105,6 +105,7 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
   return (
     <div style={{ position: "relative" }}>
       <AutoComplete
+        size="small"
         value={inputValue}
         disabled={disabled}
         placeholder="输入 /api 搜索接口路径，或手动填写路径"

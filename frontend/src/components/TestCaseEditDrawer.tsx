@@ -52,8 +52,9 @@ function methodCode(m: string) {
         borderRadius: 4,
         fontWeight: 700,
         fontSize: 11,
-        marginRight: 6,
-        flexShrink: 0,
+        lineHeight: "18px",
+        display: "inline-flex",
+        alignItems: "center",
       }}
     >
       {m}
