@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
-import { AutoComplete, Tag, Space, Switch, Alert } from "antd";
+import { AutoComplete, Tag, Space, Alert } from "antd";
 import type { Endpoint } from "../types/models";
 import { listEndpoints } from "../api/endpoints";
 
@@ -65,7 +65,6 @@ function epLabel(ep: Endpoint, dimmed: boolean) {
 export function EndpointPathSelector({ projectId, method, path, onChange, disabled }: Props) {
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [inputValue, setInputValue] = useState(path || "");
-  const [showDisabled, setShowDisabled] = useState(false);
 
   useEffect(() => {
     listEndpoints(projectId)
@@ -96,10 +95,9 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
 
     const methodFilter = method && method !== "ALL" ? method : "";
 
-    // Filter by enabled unless showing disabled
+    // Show all endpoints; disabled ones are grayed and unselectable
     const candidates = endpoints.filter((ep) => {
       if (methodFilter && ep.method !== methodFilter) return false;
-      if (!showDisabled && !ep.enabled) return false;
       return true;
     });
 
@@ -126,7 +124,7 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
       method: ep.method,
       disabled: !ep.enabled,
     }));
-  }, [inputValue, endpoints, method, showDisabled]);
+  }, [inputValue, endpoints, method]);
 
   const notFoundText =
     endpoints.length === 0
@@ -184,16 +182,6 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
           }
         />
       )}
-
-      {/* Toggle for showing disabled endpoints */}
-      <div style={{ marginTop: 6, display: "flex", alignItems: "center", gap: 6 }}>
-        <Switch
-          size="small"
-          checked={showDisabled}
-          onChange={setShowDisabled}
-        />
-        <span style={{ fontSize: 11, color: "#9a94ad" }}>显示禁用接口</span>
-      </div>
 
       {/* Manual path hint */}
       {isManualPath && !boundDisabled && (
