@@ -59,7 +59,7 @@ def list_test_suites(
     status: str | None = None,
     source: str | None = None,
     page: int | None = Query(default=None, ge=1),
-    page_size: int | None = Query(default=None, ge=1, le=100),
+    page_size: int | None = Query(default=None, ge=1, le=500),
 ) -> TestSuiteListResponse:
     """List test suites for a project with optional filters and pagination."""
     if project_service.get_project(db, project_id) is None:

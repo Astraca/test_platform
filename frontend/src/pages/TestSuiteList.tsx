@@ -135,7 +135,7 @@ export function TestSuiteList() {
   const load = useCallback(() => {
     setLoading(true);
     // Load all suites; frontend filters by keyword (MVP policy)
-    listTestSuites(pid, { page: "1", page_size: "200" })
+    listTestSuites(pid, { page: "1", page_size: "100" })
       .then((res) => { setData(res.items); setError(null); })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
