@@ -183,13 +183,17 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
         />
       )}
 
-      {/* Manual path hint */}
+      {/* Manual path hint — absolute so it doesn't break flex alignment */}
       {isManualPath && !boundDisabled && (
         <div
           style={{
+            position: "absolute",
+            top: "100%",
+            left: 0,
             fontSize: 10,
             color: "#9a94ad",
-            marginTop: 4,
+            marginTop: 2,
+            whiteSpace: "nowrap",
           }}
         >
           该路径未关联接口资产，不参与接口覆盖率统计
