@@ -1,110 +1,518 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
-import { Button, Tag, Space, Popconfirm, Input, message, Modal } from "antd";
-import { PlusOutlined, DeleteOutlined } from "@ant-design/icons";
-import { listTestSuites, createTestSuite, deleteTestSuite, addCaseToSuite } from "../api/testSuites";
+import {
+  Button,
+  Tag,
+  Space,
+  Popconfirm,
+  Input,
+  message,
+  Drawer,
+  Table,
+  Select,
+  Tooltip,
+  Switch,
+  Form,
+  Modal,
+} from "antd";
+import type { ColumnsType } from "antd/es/table";
+import {
+  PlusOutlined,
+  EyeOutlined,
+  EditOutlined,
+  DeleteOutlined,
+  ThunderboltOutlined,
+  UpOutlined,
+  DownOutlined,
+} from "@ant-design/icons";
+import {
+  listTestSuites,
+  createTestSuite,
+  deleteTestSuite,
+  updateTestSuite,
+  addCaseToSuite,
+  removeCaseFromSuite,
+  enableSuiteCase,
+  disableSuiteCase,
+  reorderSuiteCases,
+} from "../api/testSuites";
 import { listTestCases } from "../api/testCases";
 import type { TestSuite, TestCase } from "../types/models";
-import { Loading, ErrorBlock, Empty } from "../components";
+import {
+  SourceCodeTag,
+  ErrorBlock,
+  Empty,
+  PriorityChip,
+  CaseTypeCodeTag,
+} from "../components";
+import { formatDateTime, suiteTypeLabel, suiteStatusLabel } from "../utils/labels";
+
+const RUNNER_READY = false;
+
+const SUITE_TYPES = ["module", "flow", "smoke", "regression", "negative", "custom"];
+
+const METHOD_COLORS: Record<string, string> = {
+  GET: "#059669", POST: "#3b82f6", PUT: "#d97706", PATCH: "#8b5cf6", DELETE: "#ef4444",
+};
+
+const SUITE_TYPE_COLORS: Record<string, string> = {
+  smoke: "#f0b45c", regression: "#7b9ff2", module: "#5bb98c",
+  flow: "#5277D6", negative: "#e76f7a", custom: "#6D6780",
+};
+
+function suiteTypeTag(st: string) {
+  const c = SUITE_TYPE_COLORS[st] || "#6D6780";
+  return (
+    <Tag style={{ background: c, color: "#fff", border: "none", borderRadius: 4, fontSize: 11 }}>
+      {suiteTypeLabel(st)}
+    </Tag>
+  );
+}
+
+function suiteStatusChip(ss: string) {
+  const isActive = ss !== "disabled";
+  return (
+    <Tag
+      style={{
+        background: isActive ? "#EAF8F1" : "#F1F1F4",
+        color: isActive ? "#2F8F66" : "#8B8797",
+        border: "none",
+        borderRadius: 6,
+        fontWeight: 500,
+        padding: "1px 10px",
+      }}
+    >
+      {suiteStatusLabel(ss)}
+    </Tag>
+  );
+}
+
+function methodTag(m: string) {
+  const c = METHOD_COLORS[m] || "#6b7280";
+  return (
+    <code style={{ background: c, color: "#fff", padding: "1px 7px", borderRadius: 4, fontWeight: 700, fontSize: 11, marginRight: 4 }}>
+      {m}
+    </code>
+  );
+}
 
 export function TestSuiteList() {
   const { projectId } = useParams<{ projectId: string }>();
   const pid = Number(projectId);
-  const [data, setData] = useState<TestSuite[] | null>(null);
-  const [cases, setCases] = useState<TestCase[]>([]);
+
+  const [data, setData] = useState<TestSuite[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [newName, setNewName] = useState("");
-  const [addingCase, setAddingCase] = useState<{ suiteId: number; caseId: string } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [page, setPage] = useState(1);
+  const [pageSize] = useState(10);
+  const [keyword, setKeyword] = useState("");
 
-  const load = () => {
-    Promise.all([listTestSuites(pid), listTestCases(pid)])
-      .then(([s, c]) => { setData(s); setCases(c.items); })
-      .catch((e) => setError(e.message));
+  // Create / Edit drawer
+  const [editOpen, setEditOpen] = useState(false);
+  const [editing, setEditing] = useState<TestSuite | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editDesc, setEditDesc] = useState("");
+  const [editType, setEditType] = useState("custom");
+  const [editStop, setEditStop] = useState(true);
+  const [editTags, setEditTags] = useState<string[]>([]);
+  const [editVars, setEditVars] = useState("{}");
+  const [editSaving, setEditSaving] = useState(false);
+
+  // Detail drawer
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [detailSuite, setDetailSuite] = useState<TestSuite | null>(null);
+
+  // Add cases modal
+  const [addModalOpen, setAddModalOpen] = useState(false);
+  const [addSuiteId, setAddSuiteId] = useState<number | null>(null);
+  const [availCases, setAvailCases] = useState<TestCase[]>([]);
+  const [selectedCaseIds, setSelectedCaseIds] = useState<number[]>([]);
+
+  // ── Load ───────────────────────────────────────────────────────────
+
+  const load = useCallback(() => {
+    setLoading(true);
+    listTestSuites(pid, { keyword: keyword || "", page: String(page), page_size: String(pageSize) })
+      .then((res) => { setData(res.items); setError(null); })
+      .catch((e) => setError(e.message))
+      .finally(() => setLoading(false));
+  }, [pid, page, pageSize, keyword]);
+
+  useEffect(() => { load(); }, [load]);
+
+  // ── Create / Edit ──────────────────────────────────────────────────
+
+  const openCreate = () => {
+    setEditing(null);
+    setEditName("");
+    setEditDesc("");
+    setEditType("custom");
+    setEditStop(true);
+    setEditTags([]);
+    setEditVars("{}");
+    setEditOpen(true);
   };
-  useEffect(load, [pid]);
 
-  const handleCreate = async () => {
-    if (!newName.trim()) {
-      message.warning("请输入套件名称");
-      return;
+  const openEdit = (s: TestSuite) => {
+    setEditing(s);
+    setEditName(s.name);
+    setEditDesc(s.description || "");
+    setEditType(s.suite_type);
+    setEditStop(s.stop_on_failure);
+    setEditTags(s.tags || []);
+    setEditVars(JSON.stringify(s.suite_variables || {}, null, 2));
+    setEditOpen(true);
+  };
+
+  const handleSave = async () => {
+    if (!editName.trim()) { message.warning("请输入套件名称"); return; }
+    try { JSON.parse(editVars); } catch { message.error("套件变量不是合法 JSON"); return; }
+    setEditSaving(true);
+    try {
+      const payload: Record<string, unknown> = {
+        name: editName.trim(),
+        description: editDesc.trim() || null,
+        suite_type: editType,
+        stop_on_failure: editStop,
+        tags: editTags,
+        suite_variables: JSON.parse(editVars),
+      };
+      if (editing) {
+        await updateTestSuite(editing.id, payload);
+        message.success("套件已更新");
+      } else {
+        await createTestSuite(pid, payload);
+        message.success("套件已创建");
+      }
+      setEditOpen(false);
+      load();
+    } catch (e) {
+      message.error(`保存失败：${(e as Error).message}`);
+    } finally {
+      setEditSaving(false);
     }
-    await createTestSuite(pid, { name: newName.trim(), source: "manual" });
-    setNewName("");
-    message.success("套件已创建");
+  };
+
+  // ── Detail / Cases ────────────────────────────────────────────────
+
+  const openDetail = (s: TestSuite) => {
+    setDetailSuite(s);
+    setDetailOpen(true);
+  };
+
+  const refreshDetail = async (suiteId: number) => {
+    const { getTestSuite } = await import("../api/testSuites");
+    const s = await getTestSuite(suiteId);
+    setDetailSuite(s);
     load();
   };
 
-  const handleAddCase = async () => {
-    if (!addingCase) return;
-    const caseIdNum = Number(addingCase.caseId);
-    if (!addingCase.caseId.trim() || isNaN(caseIdNum)) {
-      message.warning("请输入有效的用例 ID");
-      return;
+  const handleMoveUp = async (suiteId: number, tcId: number, order: number) => {
+    const links = detailSuite?.case_links || [];
+    if (order <= 1) return;
+    const prev = links.find((l) => l.execution_order === order - 1);
+    const items = [
+      { test_case_id: tcId, execution_order: order - 1 },
+    ];
+    if (prev) items.push({ test_case_id: prev.test_case_id, execution_order: order });
+    await reorderSuiteCases(suiteId, items);
+    refreshDetail(suiteId);
+  };
+
+  const handleMoveDown = async (suiteId: number, tcId: number, order: number) => {
+    const links = detailSuite?.case_links || [];
+    if (order >= links.length) return;
+    const next = links.find((l) => l.execution_order === order + 1);
+    const items = [
+      { test_case_id: tcId, execution_order: order + 1 },
+    ];
+    if (next) items.push({ test_case_id: next.test_case_id, execution_order: order });
+    await reorderSuiteCases(suiteId, items);
+    refreshDetail(suiteId);
+  };
+
+  const handleRemoveCase = async (suiteId: number, tcId: number) => {
+    await removeCaseFromSuite(suiteId, tcId);
+    message.success("用例已移出套件");
+    refreshDetail(suiteId);
+  };
+
+  const handleToggleCase = async (suiteId: number, tcId: number, enabled: boolean) => {
+    if (enabled) {
+      await enableSuiteCase(suiteId, tcId);
+    } else {
+      await disableSuiteCase(suiteId, tcId);
     }
-    await addCaseToSuite(addingCase.suiteId, { test_case_id: caseIdNum, enabled: true });
-    message.success("用例已添加");
-    setAddingCase(null);
+    refreshDetail(suiteId);
+  };
+
+  // ── Add cases modal ───────────────────────────────────────────────
+
+  const openAddModal = async (suiteId: number) => {
+    setAddSuiteId(suiteId);
+    setSelectedCaseIds([]);
+    try {
+      const res = await listTestCases(pid, { status: "approved", page: "1", page_size: "100" });
+      setAvailCases(res.items);
+    } catch {
+      setAvailCases([]);
+    }
+    setAddModalOpen(true);
+  };
+
+  const handleAddCases = async () => {
+    if (!addSuiteId || selectedCaseIds.length === 0) { message.warning("请选择要添加的用例"); return; }
+    let added = 0;
+    for (const cid of selectedCaseIds) {
+      try {
+        await addCaseToSuite(addSuiteId, { test_case_id: cid });
+        added++;
+      } catch (e) {
+        message.error(`添加用例 ${cid} 失败：${(e as Error).message}`);
+      }
+    }
+    if (added > 0) message.success(`已添加 ${added} 个用例`);
+    setAddModalOpen(false);
     load();
   };
+
+  // ── Delete ────────────────────────────────────────────────────────
+
+  const handleDelete = async (id: number) => {
+    await deleteTestSuite(id);
+    message.success("套件已删除");
+    load();
+  };
+
+  // ── Add cases modal table columns ────────────────────────────────
+
+  const availCols: ColumnsType<TestCase> = [
+    { title: "名称", dataIndex: "name", width: 200 },
+    { title: "类型", dataIndex: "case_type", width: 80, render: (v: string) => <CaseTypeCodeTag caseType={v} /> },
+    { title: "优先级", dataIndex: "priority", width: 60, render: (v: string) => <PriorityChip priority={v} /> },
+    {
+      title: "关联接口", width: 180,
+      render: (_: unknown, tc: TestCase) => tc.endpoint_method
+        ? <span>{methodTag(tc.endpoint_method)}<code style={{ fontSize: 12 }}>{tc.endpoint_path}</code></span>
+        : "-",
+    },
+    { title: "步骤", dataIndex: "step_count", width: 50, align: "center" as const },
+  ];
+
+  // ── Render ────────────────────────────────────────────────────────
 
   if (error) return <ErrorBlock message={error} onRetry={load} />;
-  if (!data) return <Loading />;
 
   return (
     <div>
-      <div style={{ marginBottom: 24, display: "flex", justifyContent: "space-between" }}>
+      <div style={{ marginBottom: 24, display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div>
           <h1 className="page-title">测试套件</h1>
           <p className="page-subtitle">按模块、场景或业务流程组织测试用例，支持按序执行和跨步骤变量传递。</p>
         </div>
       </div>
 
-      <div className="soft-toolbar" style={{ marginBottom: 20 }}>
-        <Space>
-          <Input allowClear placeholder="套件名称" value={newName}
-            onChange={(e) => setNewName(e.target.value)} onPressEnter={handleCreate}
-            style={{ width: 220 }} />
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>新建套件</Button>
-        </Space>
+      {/* Toolbar */}
+      <div className="soft-toolbar" style={{ marginBottom: 20, display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+        <Input
+          allowClear
+          placeholder="搜索套件名称或描述…"
+          value={keyword}
+          onChange={(e) => { setKeyword(e.target.value); setPage(1); }}
+          style={{ width: 240 }}
+        />
+        <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>新建套件</Button>
       </div>
 
-      <Modal title="添加用例" open={!!addingCase} onOk={handleAddCase}
-        onCancel={() => setAddingCase(null)} okText="添加" cancelText="取消">
-        <Input allowClear placeholder="输入用例 ID" value={addingCase?.caseId || ""}
-          onChange={(e) => setAddingCase({ ...addingCase!, caseId: e.target.value })}
-          onPressEnter={handleAddCase} />
-      </Modal>
-
-      {data.length === 0 ? <Empty message="暂无测试套件" /> : (
-        data.map((s) => (
-          <div key={s.id} className="soft-card" style={{ marginBottom: 16, padding: 24 }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontWeight: 600, color: "#2F2B3F" }}>{s.name} <Tag>{s.source}</Tag></h3>
-              <Space>
-                <Button size="small" onClick={() => setAddingCase({ suiteId: s.id, caseId: "" })}>添加用例</Button>
-                <Popconfirm title="确定删除？" onConfirm={() => deleteTestSuite(s.id).then(load)}>
-                  <Button size="small" danger icon={<DeleteOutlined />} />
-                </Popconfirm>
-              </Space>
+      {/* Suite cards */}
+      {!loading && data.length === 0 ? (
+        <Empty message="暂无测试套件" />
+      ) : (
+        <>
+          {data.map((s) => (
+            <div key={s.id} className="soft-card" style={{ marginBottom: 16, padding: 24 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+                  <h3 style={{ margin: 0, fontWeight: 600, color: "#2F2B3F" }}>{s.name}</h3>
+                  <SourceCodeTag source={s.source} />
+                  {suiteTypeTag(s.suite_type)}
+                  {suiteStatusChip(s.status)}
+                </div>
+                <Space size={4}>
+                  <Tooltip title="查看详情"><Button size="small" icon={<EyeOutlined />} onClick={() => openDetail(s)} /></Tooltip>
+                  <Tooltip title="编辑"><Button size="small" icon={<EditOutlined />} onClick={() => openEdit(s)} /></Tooltip>
+                  <Tooltip title={!RUNNER_READY ? "测试执行器尚未接入，暂不能执行套件" : "执行套件"}>
+                    <Button size="small" icon={<ThunderboltOutlined />} disabled />
+                  </Tooltip>
+                  <Tooltip title="添加用例"><Button size="small" icon={<PlusOutlined />} onClick={() => openAddModal(s.id)} /></Tooltip>
+                  <Popconfirm title="确认删除该套件？" description="删除套件不会删除其中的测试用例。" onConfirm={() => handleDelete(s.id)} okText="确定" cancelText="取消">
+                    <Tooltip title="删除"><Button size="small" danger icon={<DeleteOutlined />} /></Tooltip>
+                  </Popconfirm>
+                </Space>
+              </div>
+              {s.description && <p style={{ color: "#6D6780", margin: "0 0 8px", fontSize: 13 }}>{s.description}</p>}
+              <div style={{ display: "flex", gap: 24, fontSize: 13, color: "#9A94AD" }}>
+                <span>用例：<b style={{ color: "#2F2B3F" }}>{s.case_count}</b></span>
+                <span>失败时停止：{s.stop_on_failure ? "是" : "否"}</span>
+                <span>创建：{formatDateTime(s.created_at)}</span>
+                <span>更新：{formatDateTime(s.updated_at)}</span>
+              </div>
             </div>
-            {s.description && <p style={{ color: "#6D6780", marginBottom: 12 }}>{s.description}</p>}
-            {s.tags?.length > 0 && <p>{(s.tags || []).map((t) => <Tag key={t}>{t}</Tag>)}</p>}
-            <p style={{ color: "#9A94AD", fontSize: 13 }}>用例数量：{s.case_links?.length ?? 0}</p>
-            {s.case_links?.length > 0 && (
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
-                {s.case_links.map((link) => {
-                  const tc = cases.find((c) => c.id === link.test_case_id);
-                  return (
-                    <Tag key={link.id} color={link.enabled ? "purple" : "default"}>
-                      #{link.execution_order} {tc?.name ?? `用例 ${link.test_case_id}`}
-                    </Tag>
-                  );
-                })}
+          ))}
+        </>
+      )}
+
+      {/* Create / Edit Drawer */}
+      <Drawer
+        title={editing ? "编辑套件" : "新建套件"}
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        width={560}
+        extra={
+          <Space>
+            <Button onClick={() => setEditOpen(false)}>取消</Button>
+            <Button type="primary" onClick={handleSave} loading={editSaving}>保存</Button>
+          </Space>
+        }
+      >
+        <Form layout="vertical" size="middle">
+          <Form.Item label="名称" required>
+            <Input allowClear value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="套件名称" />
+          </Form.Item>
+          <Form.Item label="描述">
+            <Input.TextArea allowClear value={editDesc} onChange={(e) => setEditDesc(e.target.value)} rows={2} />
+          </Form.Item>
+          <Form.Item label="类型">
+            <Select value={editType} onChange={setEditType}
+              options={SUITE_TYPES.map((t) => ({ value: t, label: suiteTypeLabel(t) }))} />
+          </Form.Item>
+          <Form.Item label="失败时停止">
+            <Switch checked={editStop} onChange={setEditStop} />
+          </Form.Item>
+          <Form.Item label="标签">
+            <Select mode="tags" placeholder="输入标签后回车" value={editTags} onChange={setEditTags} />
+          </Form.Item>
+          <Form.Item label="套件变量 (JSON)">
+            <Input.TextArea
+              rows={4}
+              value={editVars}
+              onChange={(e) => setEditVars(e.target.value)}
+              placeholder='{"key": "value"}'
+              style={{ fontFamily: "JetBrains Mono, monospace", fontSize: 12 }}
+            />
+          </Form.Item>
+        </Form>
+      </Drawer>
+
+      {/* Detail Drawer */}
+      <Drawer
+        title={detailSuite?.name || "套件详情"}
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        width={800}
+        destroyOnClose
+      >
+        {detailSuite && (
+          <div>
+            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
+              <SourceCodeTag source={detailSuite.source} />
+              {suiteTypeTag(detailSuite.suite_type)}
+              {suiteStatusChip(detailSuite.status)}
+            </div>
+            {detailSuite.description && <p style={{ color: "#6D6780", marginBottom: 12 }}>{detailSuite.description}</p>}
+            <div style={{ display: "flex", gap: 24, fontSize: 13, color: "#9A94AD", marginBottom: 16 }}>
+              <span>用例：{detailSuite.case_count}</span>
+              <span>失败时停止：{detailSuite.stop_on_failure ? "是" : "否"}</span>
+              <span>创建：{formatDateTime(detailSuite.created_at)}</span>
+            </div>
+            {Object.keys(detailSuite.suite_variables || {}).length > 0 && (
+              <div style={{ marginBottom: 16, background: "#faf8ff", borderRadius: 10, padding: 12, border: "1px solid #ebe7ff" }}>
+                <span style={{ fontWeight: 600, fontSize: 13, color: "#6F5ED6" }}>套件变量：</span>
+                <pre style={{ margin: "8px 0 0", fontSize: 12, color: "#2F2B3F" }}>
+                  {JSON.stringify(detailSuite.suite_variables, null, 2)}
+                </pre>
               </div>
             )}
+            <h4 style={{ color: "#6F5ED6", fontWeight: 600, marginBottom: 12, fontSize: 14 }}>用例列表（{detailSuite.case_count}）</h4>
+            {detailSuite.case_count === 0 ? (
+              <Empty message="暂无用例，点击套件卡片上的「添加用例」按钮加入" />
+            ) : (
+              (() => {
+                const sorted = [...detailSuite.case_links].sort((a, b) => a.execution_order - b.execution_order);
+                type Row = { key: number; order: number; tcId: number; enabled: boolean };
+                const rows: Row[] = sorted.map((l) => ({
+                  key: l.id, order: l.execution_order, tcId: l.test_case_id, enabled: l.enabled,
+                }));
+                return (
+                  <Table<Row>
+                    dataSource={rows}
+                    rowKey="key"
+                    pagination={false}
+                    size="small"
+                    columns={[
+                      { title: "#", width: 40, render: (_: unknown, __: Row, idx: number) => idx + 1 },
+                      { title: "用例 ID", dataIndex: "tcId", width: 80 },
+                      {
+                        title: "启用", width: 60,
+                        render: (_: unknown, r: Row) => (
+                          <Switch size="small" checked={r.enabled}
+                            onChange={(v) => handleToggleCase(detailSuite.id, r.tcId, v)} />
+                        ),
+                      },
+                      {
+                        title: "操作", width: 160,
+                        render: (_: unknown, r: Row, idx: number) => (
+                          <Space size={4}>
+                            <Tooltip title="上移">
+                              <Button size="small" icon={<UpOutlined />}
+                                onClick={() => handleMoveUp(detailSuite.id, r.tcId, r.order)}
+                                disabled={idx === 0} />
+                            </Tooltip>
+                            <Tooltip title="下移">
+                              <Button size="small" icon={<DownOutlined />}
+                                onClick={() => handleMoveDown(detailSuite.id, r.tcId, r.order)}
+                                disabled={idx === detailSuite.case_count - 1} />
+                            </Tooltip>
+                            <Popconfirm title="移出套件？" onConfirm={() => handleRemoveCase(detailSuite.id, r.tcId)}>
+                              <Tooltip title="移出"><Button size="small" danger icon={<DeleteOutlined />} /></Tooltip>
+                            </Popconfirm>
+                          </Space>
+                        ),
+                      },
+                    ]}
+                  />
+                );
+              })()
+            )}
           </div>
-        ))
-      )}
+        )}
+      </Drawer>
+
+      {/* Add Cases Modal */}
+      <Modal
+        title="添加测试用例"
+        open={addModalOpen}
+        onOk={handleAddCases}
+        onCancel={() => setAddModalOpen(false)}
+        okText="添加选中"
+        cancelText="取消"
+        width={700}
+      >
+        <p style={{ color: "#6D6780", fontSize: 12, marginBottom: 12 }}>
+          仅展示当前项目已审核通过的用例。已存在于套件中的用例不可重复添加。
+        </p>
+        <Table<TestCase>
+          dataSource={availCases}
+          rowKey="id"
+          rowSelection={{
+            selectedRowKeys: selectedCaseIds,
+            onChange: (keys) => setSelectedCaseIds(keys as number[]),
+          }}
+          pagination={false}
+          size="small"
+          columns={availCols}
+        />
+      </Modal>
     </div>
   );
 }

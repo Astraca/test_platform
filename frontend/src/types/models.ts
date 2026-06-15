@@ -130,11 +130,22 @@ export interface TestSuite {
   name: string;
   description: string | null;
   source: string;
+  suite_type: string;
+  status: string;
+  stop_on_failure: boolean;
   tags: string[];
   suite_variables: Record<string, unknown>;
+  case_count: number;
   case_links: SuiteCaseLink[];
   created_at: string;
   updated_at: string;
+}
+
+export interface TestSuiteListResponse {
+  items: TestSuite[];
+  total: number;
+  page: number;
+  page_size: number;
 }
 
 export interface SuiteCaseLink {
@@ -143,6 +154,7 @@ export interface SuiteCaseLink {
   test_case_id: number;
   execution_order: number;
   enabled: boolean;
+  created_at: string;
 }
 
 // ── TestRun / TestResult ───────────────────────────────────────────────

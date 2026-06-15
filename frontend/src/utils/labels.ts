@@ -86,6 +86,26 @@ export function formatDate(value: string | null): string {
   return new Date(value).toLocaleDateString("zh-CN");
 }
 
+export function suiteTypeLabel(st: string): string {
+  const labels: Record<string, string> = {
+    custom: "自定义",
+    flow: "流程",
+    module: "模块",
+    negative: "异常",
+    regression: "回归",
+    smoke: "冒烟",
+  };
+  return labels[st] ?? st;
+}
+
+export function suiteStatusLabel(ss: string): string {
+  const labels: Record<string, string> = {
+    active: "活跃",
+    disabled: "已禁用",
+  };
+  return labels[ss] ?? ss;
+}
+
 export function formatPercent(value: number | null): string {
   return value === null ? "暂无" : `${(value * 100).toFixed(1)}%`;
 }

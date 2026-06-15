@@ -22,7 +22,7 @@ export function TestRunList() {
 
   const load = () => {
     Promise.all([listTestRuns(pid), listEnvironments(pid), listTestSuites(pid)])
-      .then(([r, e, s]) => { setData(r); setEnvs(e); setSuites(s); })
+      .then(([r, e, s]) => { setData(r); setEnvs(e); setSuites(s.items); })
       .catch((e) => setError(e.message));
   };
   useEffect(load, [pid]);

@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
@@ -11,6 +11,7 @@ from app.schemas.test_suite import (
     TestSuiteCaseAdd,
     TestSuiteCaseReorderItem,
     TestSuiteCreate,
+    TestSuiteListResponse,
     TestSuiteRead,
     TestSuiteUpdate,
 )
@@ -20,7 +21,12 @@ from app.services.test_run_service import (
     create_test_run,
     execute_test_run,
 )
-from app.services.test_suite_service import TestCaseProjectMismatchError
+from app.services.test_suite_service import (
+    CaseNotApprovedError,
+    DuplicateCaseInSuiteError,
+    DuplicateSuiteNameError,
+    TestCaseProjectMismatchError,
+)
 
 router = APIRouter(prefix="/api", tags=["test-suites"])
 DbSession = Annotated[Session, Depends(get_db_session)]
@@ -35,15 +41,34 @@ def create_test_suite(project_id: int, payload: TestSuiteCreate, db: DbSession) 
     """Create a test suite."""
     if project_service.get_project(db, project_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
-    return test_suite_service.create_test_suite(db, project_id, payload)
+    try:
+        return test_suite_service.create_test_suite(db, project_id, payload)
+    except DuplicateSuiteNameError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
-@router.get("/projects/{project_id}/test-suites", response_model=list[TestSuiteRead])
-def list_test_suites(project_id: int, db: DbSession) -> list[TestSuiteRead]:
-    """List test suites for a project."""
+@router.get(
+    "/projects/{project_id}/test-suites",
+    response_model=TestSuiteListResponse,
+)
+def list_test_suites(
+    project_id: int,
+    db: DbSession,
+    keyword: str | None = None,
+    suite_type: str | None = None,
+    status: str | None = None,
+    source: str | None = None,
+    page: int | None = Query(default=None, ge=1),
+    page_size: int | None = Query(default=None, ge=1, le=100),
+) -> TestSuiteListResponse:
+    """List test suites for a project with optional filters and pagination."""
     if project_service.get_project(db, project_id) is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
-    return test_suite_service.list_test_suites(db, project_id)
+    return test_suite_service.list_test_suites(
+        db, project_id,
+        keyword=keyword, suite_type=suite_type, status=status, source=source,
+        page=page, page_size=page_size,
+    )
 
 
 @router.get("/test-suites/{suite_id}", response_model=TestSuiteRead)
@@ -61,12 +86,15 @@ def update_test_suite(suite_id: int, payload: TestSuiteUpdate, db: DbSession) ->
     suite = test_suite_service.get_test_suite(db, suite_id)
     if suite is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test suite not found")
-    return test_suite_service.update_test_suite(db, suite, payload)
+    try:
+        return test_suite_service.update_test_suite(db, suite, payload)
+    except DuplicateSuiteNameError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
 
 @router.delete("/test-suites/{suite_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_test_suite(suite_id: int, db: DbSession) -> Response:
-    """Delete a test suite."""
+    """Delete a test suite (does not delete test cases)."""
     suite = test_suite_service.get_test_suite(db, suite_id)
     if suite is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test suite not found")
@@ -76,7 +104,7 @@ def delete_test_suite(suite_id: int, db: DbSession) -> Response:
 
 @router.post("/test-suites/{suite_id}/cases", response_model=TestSuiteRead)
 def add_case_to_suite(suite_id: int, payload: TestSuiteCaseAdd, db: DbSession) -> TestSuiteRead:
-    """Add a test case to a suite."""
+    """Add an approved test case to a suite."""
     suite = test_suite_service.get_test_suite(db, suite_id)
     if suite is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test suite not found")
@@ -84,6 +112,57 @@ def add_case_to_suite(suite_id: int, payload: TestSuiteCaseAdd, db: DbSession) -
         return test_suite_service.add_case_to_suite(db, suite, payload)
     except TestCaseProjectMismatchError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except CaseNotApprovedError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except DuplicateCaseInSuiteError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+@router.delete(
+    "/test-suites/{suite_id}/cases/{test_case_id}",
+    response_model=TestSuiteRead,
+)
+def remove_case_from_suite(
+    suite_id: int, test_case_id: int, db: DbSession
+) -> TestSuiteRead:
+    """Remove a test case from a suite."""
+    suite = test_suite_service.get_test_suite(db, suite_id)
+    if suite is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test suite not found")
+    try:
+        return test_suite_service.remove_case_from_suite(db, suite, test_case_id)
+    except TestCaseProjectMismatchError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.post(
+    "/test-suites/{suite_id}/cases/{test_case_id}/enable",
+    response_model=TestSuiteRead,
+)
+def enable_suite_case(suite_id: int, test_case_id: int, db: DbSession) -> TestSuiteRead:
+    """Enable a test case within a suite."""
+    suite = test_suite_service.get_test_suite(db, suite_id)
+    if suite is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test suite not found")
+    try:
+        return test_suite_service.enable_suite_case(db, suite, test_case_id)
+    except TestCaseProjectMismatchError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.post(
+    "/test-suites/{suite_id}/cases/{test_case_id}/disable",
+    response_model=TestSuiteRead,
+)
+def disable_suite_case(suite_id: int, test_case_id: int, db: DbSession) -> TestSuiteRead:
+    """Disable a test case within a suite (does not change TestCase status)."""
+    suite = test_suite_service.get_test_suite(db, suite_id)
+    if suite is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test suite not found")
+    try:
+        return test_suite_service.disable_suite_case(db, suite, test_case_id)
+    except TestCaseProjectMismatchError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
 
 @router.put("/test-suites/{suite_id}/cases/reorder", response_model=TestSuiteRead)

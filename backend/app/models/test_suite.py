@@ -28,6 +28,9 @@ class TestSuite(Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False, index=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     source: Mapped[str] = mapped_column(String(50), nullable=False, default="manual")
+    suite_type: Mapped[str] = mapped_column(String(50), nullable=False, default="custom")
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    stop_on_failure: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     tags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     suite_variables: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     setup_steps: Mapped[list[dict[str, Any]]] = mapped_column(JSON, nullable=False, default=list)
@@ -38,6 +41,11 @@ class TestSuite(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, nullable=False
     )
+
+    @property
+    def case_count(self) -> int:
+        """Return the number of case links."""
+        return len(self.case_links)
 
     project: Mapped["Project"] = relationship(back_populates="test_suites")
     case_links: Mapped[list["TestSuiteCase"]] = relationship(
@@ -65,6 +73,9 @@ class TestSuiteCase(Base):
     )
     execution_order: Mapped[int] = mapped_column(Integer, nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, nullable=False
+    )
 
     suite: Mapped[TestSuite] = relationship(back_populates="case_links")
     test_case: Mapped["TestCase"] = relationship(back_populates="suite_links")
