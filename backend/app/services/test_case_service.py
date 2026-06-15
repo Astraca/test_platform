@@ -48,6 +48,13 @@ def _validate_approvable(test_case: TestCase) -> None:
         raise ApprovePreconditionError("用例类型为空，不能审核通过")
     if not test_case.steps:
         raise ApprovePreconditionError("用例缺少执行步骤，不能审核通过")
+    # Check bound endpoint is enabled
+    if test_case.endpoint_id is not None and test_case.endpoint is not None:
+        if not test_case.endpoint.enabled:
+            ep = test_case.endpoint
+            raise ApprovePreconditionError(
+                f"关联的接口 {ep.method} {ep.path} 已禁用，不能审核通过"
+            )
     for step in test_case.steps:
         if not step.method or not step.method.strip():
             raise ApprovePreconditionError("步骤缺少请求方法，不能审核通过")

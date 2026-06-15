@@ -73,6 +73,11 @@ class TestCase(Base):
         """Return the path of the associated endpoint."""
         return self.endpoint.path if self.endpoint else None
 
+    @property
+    def endpoint_enabled(self) -> bool | None:
+        """Return whether the associated endpoint is enabled (None if no endpoint)."""
+        return self.endpoint.enabled if self.endpoint else None
+
 
 class TestStep(Base):
     """A single executable step inside a test case."""

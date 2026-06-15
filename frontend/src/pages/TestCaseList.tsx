@@ -12,6 +12,7 @@ import {
   Tooltip,
   message,
   Descriptions,
+  Alert,
 } from "antd";
 import {
   PlusOutlined,
@@ -88,6 +89,8 @@ function canApprove(tc: TestCase): { ok: boolean; reason?: string } {
   if (!tc.name || !tc.name.trim()) return { ok: false, reason: "用例名称为空" };
   if (!tc.case_type) return { ok: false, reason: "用例类型为空，不能审核通过" };
   if (tc.status === "disabled") return { ok: false, reason: "已禁用的用例不能直接审核" };
+  if (tc.endpoint_enabled === false)
+    return { ok: false, reason: `关联的接口 ${tc.endpoint_method} ${tc.endpoint_path} 已禁用，不能审核通过` };
   if (!tc.steps || tc.steps.length === 0) return { ok: false, reason: "用例缺少执行步骤，不能审核通过" };
   for (const step of tc.steps) {
     if (!step.method || !step.method.trim()) return { ok: false, reason: "步骤缺少请求方法，不能审核通过" };
@@ -268,11 +271,30 @@ export function TestCaseList() {
 
   const renderEndpoint = (tc: TestCase) => {
     if (tc.endpoint_method && tc.endpoint_path) {
+      const isDisabled = tc.endpoint_enabled === false;
       return (
-        <span>
-          {methodTag(tc.endpoint_method)}
-          <code style={{ fontSize: 13 }}>{tc.endpoint_path}</code>
-        </span>
+        <Tooltip title={isDisabled ? "该接口资产已禁用，相关用例不能审核或执行" : undefined}>
+          <span style={{ opacity: isDisabled ? 0.5 : 1 }}>
+            {methodTag(tc.endpoint_method)}
+            <code style={{ fontSize: 13 }}>{tc.endpoint_path}</code>
+            {isDisabled && (
+              <Tag
+                style={{
+                  background: "#F3F3F6",
+                  color: "#777386",
+                  border: "1px solid #C8C5D4",
+                  borderRadius: 4,
+                  fontSize: 10,
+                  lineHeight: "16px",
+                  padding: "0 5px",
+                  marginLeft: 4,
+                }}
+              >
+                已禁用
+              </Tag>
+            )}
+          </span>
+        </Tooltip>
       );
     }
     if (tc.case_type === "flow") {
@@ -287,6 +309,8 @@ export function TestCaseList() {
     if (tc.status === "draft") return "草稿用例未审核，不能执行";
     if (tc.status === "pending_review") return "待审核用例不能执行，请先审核通过";
     if (tc.status === "disabled") return "已禁用用例不能执行";
+    if (tc.endpoint_enabled === false)
+      return `关联的接口 ${tc.endpoint_method} ${tc.endpoint_path} 已禁用，不能执行`;
     if (!tc.steps || tc.steps.length === 0) return "用例缺少测试步骤，不能执行";
     if (tc.status === "approved") return "执行此用例";
     return "不能执行";
@@ -294,7 +318,12 @@ export function TestCaseList() {
 
   /** Whether the execute button should be enabled */
   const canExecute = (tc: TestCase): boolean => {
-    return RUNNER_READY && tc.status === "approved" && (tc.steps?.length ?? 0) > 0;
+    return (
+      RUNNER_READY &&
+      tc.status === "approved" &&
+      (tc.steps?.length ?? 0) > 0 &&
+      tc.endpoint_enabled !== false
+    );
   };
 
   const renderActions = (tc: TestCase) => {
@@ -583,6 +612,19 @@ export function TestCaseList() {
                 {formatDateTime(detailCase.updated_at)}
               </Descriptions.Item>
             </Descriptions>
+
+            {detailCase.endpoint_enabled === false && (
+              <Alert
+                type="warning"
+                showIcon
+                style={{ marginBottom: 16, borderRadius: 8 }}
+                message={
+                  <span style={{ fontSize: 12 }}>
+                    当前用例关联的接口已禁用，不能审核或执行。
+                  </span>
+                }
+              />
+            )}
 
             <h3 style={{ fontSize: 16, fontWeight: 600, color: "#2f2b3f", marginBottom: 12 }}>
               测试步骤（{detailCase.step_count}）

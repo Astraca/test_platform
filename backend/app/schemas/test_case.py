@@ -112,6 +112,7 @@ class TestCaseRead(TestCaseBase):
     project_id: int
     endpoint_method: str | None = None
     endpoint_path: str | None = None
+    endpoint_enabled: bool | None = None
     step_count: int = 0
     steps: list[TestStepRead] = Field(default_factory=list)
     created_at: datetime

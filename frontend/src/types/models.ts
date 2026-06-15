@@ -85,6 +85,7 @@ export interface TestCase {
   endpoint_id: number | null;
   endpoint_method: string | null;
   endpoint_path: string | null;
+  endpoint_enabled: boolean | null;
   step_count: number;
   name: string;
   description: string | null;

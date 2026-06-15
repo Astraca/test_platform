@@ -11,6 +11,7 @@ import {
   Divider,
   Tag,
   Modal,
+  Alert,
 } from "antd";
 import {
   PlusOutlined,
@@ -409,15 +410,49 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved, className
               options={endpoints.map((ep) => ({
                 value: ep.id,
                 searchtext: `${ep.method} ${ep.path}`,
+                disabled: !ep.enabled,
                 label: (
-                  <span style={{ display: "inline-flex", alignItems: "center" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                     {methodCode(ep.method)}
                     <code style={{ fontSize: 13 }}>{ep.path}</code>
+                    {!ep.enabled && (
+                      <Tag
+                        style={{
+                          background: "#F3F3F6",
+                          color: "#777386",
+                          border: "1px solid #C8C5D4",
+                          borderRadius: 4,
+                          fontSize: 10,
+                          lineHeight: "16px",
+                          padding: "0 5px",
+                        }}
+                      >
+                        已禁用
+                      </Tag>
+                    )}
                   </span>
                 ),
               }))}
             />
           </Form.Item>
+          {(() => {
+            const selEp = endpoints.find((ep) => ep.id === endpointId);
+            if (selEp && !selEp.enabled) {
+              return (
+                <Alert
+                  type="warning"
+                  showIcon
+                  style={{ marginBottom: 16, borderRadius: 8 }}
+                  message={
+                    <span style={{ fontSize: 12 }}>
+                      当前关联接口已禁用，不能审核或执行。请更换接口或启用该接口。
+                    </span>
+                  }
+                />
+              );
+            }
+            return null;
+          })()}
           <Form.Item label="标签">
             <Select
               mode="tags"

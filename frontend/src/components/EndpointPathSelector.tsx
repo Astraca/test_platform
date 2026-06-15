@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from "react";
-import { AutoComplete, Tag, Space } from "antd";
+import { AutoComplete, Tag, Space, Switch, Alert } from "antd";
 import type { Endpoint } from "../types/models";
 import { listEndpoints } from "../api/endpoints";
 
@@ -19,9 +19,53 @@ interface Props {
   disabled?: boolean;
 }
 
+function epLabel(ep: Endpoint, dimmed: boolean) {
+  return (
+    <Space size={8} style={{ display: "flex", alignItems: "center", opacity: dimmed ? 0.45 : 1 }}>
+      <Tag
+        style={{
+          background: METHOD_COLORS[ep.method] || "#6b7280",
+          color: "#fff",
+          border: "none",
+          fontWeight: 700,
+          fontSize: 10,
+          borderRadius: 4,
+          padding: "0 6px",
+          lineHeight: "18px",
+          flexShrink: 0,
+        }}
+      >
+        {ep.method}
+      </Tag>
+      <code style={{ fontSize: 13 }}>{ep.path}</code>
+      {ep.summary && (
+        <span style={{ fontSize: 11, color: "#9a94ad", flexShrink: 0 }}>
+          {ep.summary.length > 30 ? ep.summary.slice(0, 30) + "…" : ep.summary}
+        </span>
+      )}
+      {!ep.enabled && (
+        <Tag
+          style={{
+            background: "#F3F3F6",
+            color: "#777386",
+            border: "1px solid #C8C5D4",
+            borderRadius: 4,
+            fontSize: 10,
+            lineHeight: "16px",
+            padding: "0 5px",
+          }}
+        >
+          已禁用
+        </Tag>
+      )}
+    </Space>
+  );
+}
+
 export function EndpointPathSelector({ projectId, method, path, onChange, disabled }: Props) {
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [inputValue, setInputValue] = useState(path || "");
+  const [showDisabled, setShowDisabled] = useState(false);
 
   useEffect(() => {
     listEndpoints(projectId)
@@ -29,7 +73,7 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
       .catch(() => setEndpoints([]));
   }, [projectId]);
 
-  // Sync external path changes (intentionally not syncing on inputValue)
+  // Sync external path changes
   useEffect(() => {
     if (path !== undefined && path !== inputValue) {
       setInputValue(path);
@@ -37,17 +81,28 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
 
+  // Find the endpoint matching the currently bound path
+  const boundEp = useMemo(
+    () => endpoints.find((ep) => ep.path === path && ep.method === method),
+    [path, method, endpoints],
+  );
+
+  // Whether the bound endpoint is disabled
+  const boundDisabled = boundEp !== undefined && !boundEp.enabled;
+
   const options = useMemo(() => {
     if (!inputValue || !inputValue.startsWith("/")) return [];
     const q = inputValue.toLowerCase();
 
-    // Filter endpoints by method if one is selected (ALL or empty = no filter)
     const methodFilter = method && method !== "ALL" ? method : "";
-    const candidates = methodFilter
-      ? endpoints.filter((ep) => ep.method === methodFilter)
-      : endpoints;
 
-    // Sort: prefix match first, then contains match, then by method/path
+    // Filter by enabled unless showing disabled
+    const candidates = endpoints.filter((ep) => {
+      if (methodFilter && ep.method !== methodFilter) return false;
+      if (!showDisabled && !ep.enabled) return false;
+      return true;
+    });
+
     const scored = candidates
       .map((ep) => {
         const epPath = ep.path.toLowerCase();
@@ -66,41 +121,21 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
 
     return scored.map(({ ep }) => ({
       value: ep.path,
-      label: (
-        <Space size={8} style={{ display: "flex", alignItems: "center" }}>
-          <Tag
-            style={{
-              background: METHOD_COLORS[ep.method] || "#6b7280",
-              color: "#fff",
-              border: "none",
-              fontWeight: 700,
-              fontSize: 10,
-              borderRadius: 4,
-              padding: "0 6px",
-              lineHeight: "18px",
-              flexShrink: 0,
-            }}
-          >
-            {ep.method}
-          </Tag>
-          <code style={{ fontSize: 13 }}>{ep.path}</code>
-          {ep.summary && (
-            <span style={{ fontSize: 11, color: "#9a94ad", flexShrink: 0 }}>
-              {ep.summary.length > 30 ? ep.summary.slice(0, 30) + "…" : ep.summary}
-            </span>
-          )}
-        </Space>
-      ),
+      label: epLabel(ep, !ep.enabled),
       endpointId: ep.id,
       method: ep.method,
+      disabled: !ep.enabled,
     }));
-  }, [inputValue, endpoints, method]);
+  }, [inputValue, endpoints, method, showDisabled]);
 
-  // Track whether current path matches an endpoint (for "not associated" hint)
-  const matchedEp = useMemo(
-    () => endpoints.find((ep) => ep.path === path),
-    [path, endpoints],
-  );
+  const notFoundText =
+    endpoints.length === 0
+      ? "当前项目暂无接口资产，可先导入 OpenAPI，或手动输入路径"
+      : "无匹配接口，可手动输入路径";
+
+  // Manual path hint (path doesn't match any endpoint OR matches but we haven't chosen)
+  const isManualPath =
+    path && path.startsWith("/") && !endpoints.some((ep) => ep.path === path);
 
   return (
     <div style={{ position: "relative" }}>
@@ -113,9 +148,12 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
         options={options}
         onChange={(v) => setInputValue(v)}
         onSelect={(_, option) => {
-          const epId = (option as { endpointId?: number }).endpointId ?? null;
-          const epMethod = (option as { method?: string }).method || "GET";
-          const epPath = (option as { value?: string }).value || "";
+          const opt = option as { endpointId?: number; method?: string; value?: string; disabled?: boolean };
+          // Block selection of disabled endpoints
+          if (opt.disabled) return;
+          const epId = opt.endpointId ?? null;
+          const epMethod = opt.method || "GET";
+          const epPath = opt.value || "";
           setInputValue(epPath);
           onChange({ method: epMethod, path: epPath, endpointId: epId });
         }}
@@ -129,23 +167,41 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
             });
           }
         }}
-        notFoundContent={
-          endpoints.length === 0
-            ? "当前项目暂无接口资产，可先导入 OpenAPI，或手动输入路径"
-            : "无匹配接口"
-        }
+        notFoundContent={notFoundText}
         filterOption={false}
       />
-      {path && path.startsWith("/") && !matchedEp && (
+
+      {/* Warning when bound endpoint is disabled */}
+      {boundDisabled && (
+        <Alert
+          type="warning"
+          showIcon
+          style={{ marginTop: 8, borderRadius: 8 }}
+          message={
+            <span style={{ fontSize: 12 }}>
+              当前关联接口 <b>{boundEp.method} {boundEp.path}</b> 已禁用，不能审核或执行。请更换接口或启用该接口。
+            </span>
+          }
+        />
+      )}
+
+      {/* Toggle for showing disabled endpoints */}
+      <div style={{ marginTop: 6, display: "flex", alignItems: "center", gap: 6 }}>
+        <Switch
+          size="small"
+          checked={showDisabled}
+          onChange={setShowDisabled}
+        />
+        <span style={{ fontSize: 11, color: "#9a94ad" }}>显示禁用接口</span>
+      </div>
+
+      {/* Manual path hint */}
+      {isManualPath && !boundDisabled && (
         <div
           style={{
             fontSize: 10,
             color: "#9a94ad",
-            position: "absolute",
-            top: "100%",
-            left: 0,
-            whiteSpace: "nowrap",
-            marginTop: 2,
+            marginTop: 4,
           }}
         >
           该路径未关联接口资产，不参与接口覆盖率统计

@@ -94,9 +94,11 @@ def compute_project_overview(db: Session, project_id: int) -> ProjectQualityOver
         db.scalar(
             select(func.count(func.distinct(TestCase.endpoint_id)))
             .select_from(TestCase)
+            .join(Endpoint, TestCase.endpoint_id == Endpoint.id)
             .where(
                 TestCase.project_id == project_id,
                 TestCase.endpoint_id.isnot(None),
+                Endpoint.enabled.is_(True),
             )
         )
         or 0

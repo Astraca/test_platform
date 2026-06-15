@@ -204,6 +204,15 @@ async def run_test_case(case_id: int, db: DbSession) -> TestRunRead:
             detail="已禁用用例不能执行",
         )
 
+    # Reject execution when the bound endpoint is disabled
+    if test_case.endpoint_id is not None and test_case.endpoint is not None:
+        if not test_case.endpoint.enabled:
+            ep = test_case.endpoint
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"关联的接口 {ep.method} {ep.path} 已禁用，不能执行",
+            )
+
     # Find default environment
     envs = environment_service.list_environments(db, test_case.project_id)
     environment = next((e for e in envs if e.is_default), envs[0] if envs else None)
