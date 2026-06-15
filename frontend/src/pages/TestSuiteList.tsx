@@ -475,11 +475,14 @@ export function TestSuiteList() {
               <span>创建：{formatDateTime(detailSuite.created_at)}</span>
               <span>更新：{formatDateTime(detailSuite.updated_at)}</span>
             </div>
-            <div style={{ marginBottom: 16, background: "#faf8ff", borderRadius: 10, padding: 12, border: "1px solid #ebe7ff" }}>
-              <span style={{ fontWeight: 600, fontSize: 13, color: "#6F5ED6" }}>套件变量：</span>
-              <pre style={{ margin: "8px 0 0", fontSize: 12, color: "#2F2B3F", whiteSpace: "pre-wrap" }}>
-                {JSON.stringify(detailSuite.suite_variables ?? {}, null, 2)}
-              </pre>
+            <div style={{ marginBottom: 16 }}>
+              <span style={{ fontWeight: 600, fontSize: 13, color: "#6F5ED6", marginBottom: 8, display: "block" }}>套件变量：</span>
+              <JsonCodeEditor
+                readOnly
+                value={JSON.stringify(detailSuite.suite_variables ?? {}, null, 2)}
+                onChange={() => {}}
+                height={200}
+              />
             </div>
             <h4 style={{ color: "#6F5ED6", fontWeight: 600, marginBottom: 12, fontSize: 14 }}>用例列表（{detailSuite.case_count}）</h4>
             {detailSuite.case_count === 0 ? (

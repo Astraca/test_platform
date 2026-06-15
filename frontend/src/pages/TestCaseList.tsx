@@ -185,10 +185,27 @@ export function TestCaseList() {
 
   // ── Actions ───────────────────────────────────────────────────────────
 
+  /** Generate a unique default name: "新建用例", "新建用例 2", "新建用例 3"... */
+  const uniqueNewName = (): string => {
+    const base = "新建用例";
+    const existing = data
+      .map((tc) => tc.name)
+      .filter((n) => n === base || /^新建用例\s\d+$/.test(n));
+    if (existing.length === 0) return base;
+    // Avoid duplicate count in a single session
+    const nums = existing
+      .map((n) => {
+        const m = n.match(/^新建用例\s(\d+)$/);
+        return m ? parseInt(m[1], 10) : 0;
+      });
+    const max = Math.max(0, ...nums);
+    return `${base} ${max + 1}`;
+  };
+
   const handleCreate = async () => {
     try {
       const created = await createTestCase(pid, {
-        name: "新建用例",
+        name: uniqueNewName(),
         source: "manual",
         steps: [],
       });
