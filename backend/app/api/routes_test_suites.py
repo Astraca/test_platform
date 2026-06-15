@@ -107,6 +107,15 @@ def reorder_suite_cases(
 )
 async def run_test_suite(suite_id: int, db: DbSession) -> TestRunRead:
     """Run a test suite immediately."""
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    if not settings.runner_ready:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="测试执行器尚未接入",
+        )
+
     suite = test_suite_service.get_test_suite(db, suite_id)
     if suite is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test suite not found")

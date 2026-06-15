@@ -1,3 +1,4 @@
+import os
 from collections.abc import Generator
 
 import pytest
@@ -27,6 +28,22 @@ from app.models import (
     TestSuite,
     TestSuiteCase,
 )
+
+
+@pytest.fixture(autouse=True)
+def _runner_ready() -> Generator[None]:
+    """Enable RUNNER_READY for all tests by default.
+
+    Tests that need to verify the 501-not-implemented behaviour can
+    monkeypatch ``app.core.config.get_settings().runner_ready`` to False.
+    """
+    os.environ["RUNNER_READY"] = "true"
+    # Invalidate the cached settings so the env var takes effect.
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture

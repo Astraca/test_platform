@@ -33,6 +33,15 @@ async def create_and_run(
     db: DbSession,
 ) -> TestRunRead:
     """Create a test run and execute it synchronously."""
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    if not settings.runner_ready:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="测试执行器尚未接入",
+        )
+
     project = project_service.get_project(db, project_id)
     if project is None:
         raise HTTPException(status_code=404, detail="Project not found")

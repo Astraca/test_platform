@@ -175,6 +175,15 @@ def duplicate_test_case(case_id: int, db: DbSession) -> TestCaseRead:
 )
 async def run_test_case(case_id: int, db: DbSession) -> TestRunRead:
     """Run a single test case immediately (approved only)."""
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    if not settings.runner_ready:
+        raise HTTPException(
+            status_code=status.HTTP_501_NOT_IMPLEMENTED,
+            detail="测试执行器尚未接入",
+        )
+
     test_case = test_case_service.get_test_case(db, case_id)
     if test_case is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test case not found")

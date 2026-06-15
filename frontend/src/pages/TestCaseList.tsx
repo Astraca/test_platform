@@ -53,6 +53,9 @@ const SOURCES = ["manual", "ai_generated", "imported", "testpack"];
 const CASE_TYPES = ["api", "flow", "auth", "file_upload", "boundary", "negative", "performance_basic", "e2e"];
 const PRIORITIES = ["P0", "P1", "P2", "P3"];
 
+/** Set to false when the real HTTP runner is not yet integrated. */
+const RUNNER_READY = false;
+
 const METHOD_COLORS: Record<string, string> = {
   GET: "#059669",
   POST: "#3b82f6",
@@ -83,6 +86,7 @@ function methodTag(method: string) {
 /** Check if a test case meets minimum conditions for approval */
 function canApprove(tc: TestCase): { ok: boolean; reason?: string } {
   if (!tc.name || !tc.name.trim()) return { ok: false, reason: "用例名称为空" };
+  if (!tc.case_type) return { ok: false, reason: "用例类型为空，不能审核通过" };
   if (tc.status === "disabled") return { ok: false, reason: "已禁用的用例不能直接审核" };
   if (!tc.steps || tc.steps.length === 0) return { ok: false, reason: "用例缺少执行步骤，不能审核通过" };
   for (const step of tc.steps) {
@@ -226,14 +230,16 @@ export function TestCaseList() {
   };
 
   const handleRun = async (tc: TestCase) => {
-    // Guard: only approved can execute
-    if (tc.status !== "approved") return;
-
+    if (!canExecute(tc)) {
+      message.warning(executeTooltip(tc));
+      return;
+    }
     try {
       await runTestCase(tc.id);
       message.success(`用例 "${tc.name}" 执行完成`);
     } catch (e) {
-      message.error(`执行失败：${(e as Error).message}`);
+      const msg = (e as Error).message || "未知错误";
+      message.error(`执行失败：${msg}`);
     }
   };
 
@@ -275,20 +281,24 @@ export function TestCaseList() {
     return <span style={{ color: "#9a94ad" }}>-</span>;
   };
 
-  /** Get tooltip for execute button based on status */
+  /** Get tooltip for execute button based on status and runtime conditions */
   const executeTooltip = (tc: TestCase): string => {
-    switch (tc.status) {
-      case "draft": return "草稿用例未完成审核，不能执行";
-      case "pending_review": return "待审核用例不能执行，请先完成审核";
-      case "disabled": return "已禁用用例不能执行";
-      case "approved": return "执行此用例";
-      default: return "不能执行";
-    }
+    if (!RUNNER_READY) return "测试执行器尚未接入，暂不能执行";
+    if (tc.status === "draft") return "草稿用例未审核，不能执行";
+    if (tc.status === "pending_review") return "待审核用例不能执行，请先审核通过";
+    if (tc.status === "disabled") return "已禁用用例不能执行";
+    if (!tc.steps || tc.steps.length === 0) return "用例缺少测试步骤，不能执行";
+    if (tc.status === "approved") return "执行此用例";
+    return "不能执行";
+  };
+
+  /** Whether the execute button should be enabled */
+  const canExecute = (tc: TestCase): boolean => {
+    return RUNNER_READY && tc.status === "approved" && (tc.steps?.length ?? 0) > 0;
   };
 
   const renderActions = (tc: TestCase) => {
     const canEdit = tc.status !== "disabled";
-    const canExec = tc.status === "approved";
     const canApproveCheck = tc.status === "draft" || tc.status === "pending_review" ? canApprove(tc) : null;
 
     return (
@@ -296,7 +306,7 @@ export function TestCaseList() {
         <Tooltip title="查看详情">
           <Button size="small" icon={<EyeOutlined />} onClick={() => openDetail(tc)} />
         </Tooltip>
-        <Tooltip title={canEdit ? "编辑" : "已禁用，不可编辑"}>
+        <Tooltip title={canEdit ? "编辑用例" : "已禁用，不可编辑"}>
           <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(tc)} disabled={!canEdit} />
         </Tooltip>
         {/* Approve: draft / pending_review */}
@@ -316,13 +326,13 @@ export function TestCaseList() {
             <Button size="small" icon={<RollbackOutlined />} onClick={() => handleReturnToDraft(tc.id)} />
           </Tooltip>
         )}
-        {/* Execute: approved only */}
+        {/* Execute */}
         <Tooltip title={executeTooltip(tc)}>
           <Button
             size="small"
             icon={<ThunderboltOutlined />}
             onClick={() => handleRun(tc)}
-            disabled={!canExec}
+            disabled={!canExecute(tc)}
           />
         </Tooltip>
         {/* Disable: approved only */}
@@ -338,19 +348,18 @@ export function TestCaseList() {
           </Tooltip>
         )}
         {/* Duplicate: all */}
-        <Tooltip title="复制">
+        <Tooltip title="复制用例">
           <Button size="small" icon={<CopyOutlined />} onClick={() => handleDuplicate(tc.id)} />
         </Tooltip>
         {/* Delete: all */}
         <Popconfirm
-          title={tc.status === "approved"
-            ? "此用例已审核通过且可能有执行记录，确定删除？"
-            : "删除后不可恢复，确定删除？"}
+          title="确认删除该测试用例？"
+          description="删除后不可恢复。"
           onConfirm={() => handleDelete(tc.id)}
           okText="确定删除"
           cancelText="取消"
         >
-          <Tooltip title="删除">
+          <Tooltip title="删除用例">
             <Button size="small" danger icon={<DeleteOutlined />} />
           </Tooltip>
         </Popconfirm>

@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     redis_url: str = Field(default="redis://localhost:6379/0", alias="REDIS_URL")
     ai_provider: str = Field(default="mock", alias="AI_PROVIDER")
     max_response_body_size: int = Field(default=200_000, alias="MAX_RESPONSE_BODY_SIZE")
+    runner_ready: bool = Field(default=False, alias="RUNNER_READY")
 
 
 @lru_cache

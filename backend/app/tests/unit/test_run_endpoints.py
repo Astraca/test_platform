@@ -84,7 +84,22 @@ def test_run_single_case(
     assert data["total_count"] >= 1
 
 
+def test_run_case_runner_not_ready(
+    client: TestClient,
+    run_case: TestCase,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """POST /api/test-cases/{id}/run returns 501 when runner is not ready."""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "runner_ready", False)
+    resp = client.post(f"/api/test-cases/{run_case.id}/run")
+    assert resp.status_code == 501
+    assert "尚未接入" in resp.json()["detail"]
+
+
 def test_run_case_not_found(client: TestClient):
+    """POST /api/test-cases/9999/run returns 404."""
     resp = client.post("/api/test-cases/9999/run")
     assert resp.status_code == 404
 
@@ -102,6 +117,21 @@ def test_run_suite(
     assert data["status"] in ("passed", "failed", "error")
 
 
+def test_run_suite_runner_not_ready(
+    client: TestClient,
+    run_suite: TestSuite,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """POST /api/test-suites/{id}/run returns 501 when runner is not ready."""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "runner_ready", False)
+    resp = client.post(f"/api/test-suites/{run_suite.id}/run")
+    assert resp.status_code == 501
+    assert "尚未接入" in resp.json()["detail"]
+
+
 def test_run_suite_not_found(client: TestClient):
+    """POST /api/test-suites/9999/run returns 404."""
     resp = client.post("/api/test-suites/9999/run")
     assert resp.status_code == 404
