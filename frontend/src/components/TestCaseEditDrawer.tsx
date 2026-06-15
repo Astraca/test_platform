@@ -456,7 +456,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved, className
                     searchtext: `${ep.method} ${ep.path}`,
                     disabled: !ep.enabled,
                     label: (
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, opacity: ep.enabled ? 1 : 0.45 }}>
                         {methodCode(ep.method)}
                         <code style={{ fontSize: 13 }}>{ep.path}</code>
                         {!ep.enabled && (
