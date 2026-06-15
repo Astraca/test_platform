@@ -15,7 +15,6 @@ import {
   Modal,
   Empty as AntEmpty,
 } from "antd";
-import type { ColumnsType } from "antd/es/table";
 import {
   PlusOutlined,
   EyeOutlined,
@@ -47,7 +46,7 @@ import {
   SuiteTypeChip,
   JsonCodeEditor,
 } from "../components";
-import { formatDateTime, suiteStatusLabel, suiteTypeLabel, sourceLabel } from "../utils/labels";
+import { formatDateTime, suiteStatusLabel, suiteTypeLabel, sourceLabel, caseTypeLabel } from "../utils/labels";
 import { filterByKeyword } from "../utils/search";
 
 const RUNNER_READY = false;
@@ -137,11 +136,13 @@ export function TestSuiteList() {
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailSuite, setDetailSuite] = useState<TestSuite | null>(null);
 
-  // Add cases modal
+  // Manage cases modal
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [addSuiteId, setAddSuiteId] = useState<number | null>(null);
   const [availCases, setAvailCases] = useState<TestCase[]>([]);
   const [selectedCaseIds, setSelectedCaseIds] = useState<number[]>([]);
+  const [initialSelectedIds, setInitialSelectedIds] = useState<number[]>([]);
+  const [modalSearchText, setModalSearchText] = useState("");
 
   // ── Load ───────────────────────────────────────────────────────────
 
@@ -278,31 +279,70 @@ export function TestSuiteList() {
 
   const openAddModal = async (suiteId: number) => {
     setAddSuiteId(suiteId);
-    setSelectedCaseIds([]);
+    setModalSearchText("");
     try {
-      const res = await listTestCases(pid, { status: "approved", page: "1", page_size: "100" });
-      setAvailCases(res.items);
+      const [casesRes, suiteRes] = await Promise.all([
+        listTestCases(pid, { status: "approved", page: "1", page_size: "200" }),
+        (async () => {
+          const { getTestSuite } = await import("../api/testSuites");
+          return getTestSuite(suiteId);
+        })(),
+      ]);
+      setAvailCases(casesRes.items);
+      const existingIds = (suiteRes.case_links ?? [])
+        .map((l: { test_case_id: number }) => l.test_case_id)
+        .filter((id: number) => casesRes.items.some((tc) => tc.id === id));
+      setInitialSelectedIds(existingIds);
+      setSelectedCaseIds(existingIds);
     } catch {
       setAvailCases([]);
+      setInitialSelectedIds([]);
+      setSelectedCaseIds([]);
     }
     setAddModalOpen(true);
   };
 
-  const handleAddCases = async () => {
-    if (!addSuiteId || selectedCaseIds.length === 0) {
-      message.warning("请选择要添加的用例");
+  const handleSyncCases = async () => {
+    if (!addSuiteId) return;
+    const toAdd = selectedCaseIds.filter((id) => !initialSelectedIds.includes(id));
+    const toRemove = initialSelectedIds.filter((id) => !selectedCaseIds.includes(id));
+
+    if (toAdd.length === 0 && toRemove.length === 0) {
+      message.info("未检测到变更");
       return;
     }
-    let added = 0;
-    for (const cid of selectedCaseIds) {
-      try {
-        await addCaseToSuite(addSuiteId, { test_case_id: cid });
-        added++;
-      } catch (e) {
-        message.error(`添加用例 ${cid} 失败：${(e as Error).message}`);
-      }
+
+    // Confirm removal if any
+    if (toRemove.length > 0) {
+      Modal.confirm({
+        title: "确认变更",
+        content: `本次将从套件中移除 ${toRemove.length} 个用例，但不会删除测试用例本身。是否继续？`,
+        okText: "确认",
+        cancelText: "取消",
+        onOk: async () => {
+          await doSync(addSuiteId, toAdd, toRemove);
+        },
+      });
+    } else {
+      await doSync(addSuiteId, toAdd, toRemove);
     }
-    if (added > 0) message.success(`已添加 ${added} 个用例`);
+  };
+
+  const doSync = async (suiteId: number, toAdd: number[], toRemove: number[]) => {
+    let added = 0;
+    let removed = 0;
+    for (const cid of toAdd) {
+      try { await addCaseToSuite(suiteId, { test_case_id: cid }); added++; }
+      catch (e) { message.error(`添加用例 ${cid} 失败：${(e as Error).message}`); }
+    }
+    for (const cid of toRemove) {
+      try { await removeCaseFromSuite(suiteId, cid); removed++; }
+      catch (e) { message.error(`移除用例 ${cid} 失败：${(e as Error).message}`); }
+    }
+    const parts = [];
+    if (added > 0) parts.push(`添加 ${added} 个`);
+    if (removed > 0) parts.push(`移除 ${removed} 个`);
+    if (parts.length > 0) message.success(`已${parts.join("，")}`);
     setAddModalOpen(false);
     load();
   };
@@ -314,21 +354,6 @@ export function TestSuiteList() {
     message.success("套件已删除");
     load();
   };
-
-  // ── Table columns ─────────────────────────────────────────────────
-
-  const availCols: ColumnsType<TestCase> = [
-    { title: "名称", dataIndex: "name", width: 200 },
-    { title: "类型", dataIndex: "case_type", width: 80, render: (v: string) => <CaseTypeCodeTag caseType={v} /> },
-    { title: "优先级", dataIndex: "priority", width: 60, render: (v: string) => <PriorityChip priority={v} /> },
-    {
-      title: "关联接口", width: 180,
-      render: (_: unknown, tc: TestCase) => tc.endpoint_method
-        ? <span>{methodTag(tc.endpoint_method)}<code style={{ fontSize: 12 }}>{tc.endpoint_path}</code></span>
-        : "-",
-    },
-    { title: "步骤", dataIndex: "step_count", width: 50, align: "center" as const },
-  ];
 
   // ── Render ────────────────────────────────────────────────────────
 
@@ -604,22 +629,58 @@ export function TestSuiteList() {
         )}
       </Drawer>
 
-      {/* Add Cases Modal */}
+      {/* Manage Cases Modal */}
       <Modal
-        title="添加测试用例"
+        title="管理套件用例"
         open={addModalOpen}
-        onOk={handleAddCases}
+        onOk={handleSyncCases}
         onCancel={() => setAddModalOpen(false)}
-        okText="添加选中"
+        okText="保存变更"
         cancelText="取消"
-        width={700}
-        okButtonProps={{ disabled: selectedCaseIds.length === 0 }}
+        width={960}
+        okButtonProps={{
+          disabled: (() => {
+            const toAdd = selectedCaseIds.filter((id) => !initialSelectedIds.includes(id));
+            const toRemove = initialSelectedIds.filter((id) => !selectedCaseIds.includes(id));
+            return toAdd.length === 0 && toRemove.length === 0;
+          })(),
+        }}
+        footer={(_, { OkBtn, CancelBtn }) => {
+          const toAdd = selectedCaseIds.filter((id) => !initialSelectedIds.includes(id));
+          const toRemove = initialSelectedIds.filter((id) => !selectedCaseIds.includes(id));
+          const summary = [];
+          if (toAdd.length > 0) summary.push(<span key="a" style={{ color: "#2F8F66" }}>将添加 {toAdd.length} 个用例</span>);
+          if (toRemove.length > 0) summary.push(<span key="r" style={{ color: "#D94A5D" }}>将移除 {toRemove.length} 个用例</span>);
+          if (summary.length === 0) summary.push(<span key="n" style={{ color: "#9A94AD" }}>未检测到变更</span>);
+          return (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontSize: 12 }}>{summary}</span>
+              <Space>
+                <CancelBtn />
+                <OkBtn />
+              </Space>
+            </div>
+          );
+        }}
       >
-        <p style={{ color: "#6D6780", fontSize: 12, marginBottom: 12 }}>
-          仅展示当前项目已审核通过的用例。
-        </p>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+          <p style={{ color: "#6D6780", fontSize: 12, margin: 0 }}>
+            已在套件中的用例默认勾选，取消勾选后将从套件中移除（不删除用例本身）。
+          </p>
+          <Input
+            allowClear
+            size="small"
+            placeholder="搜索用例名称、类型、接口…"
+            value={modalSearchText}
+            onChange={(e) => setModalSearchText(e.target.value)}
+            style={{ width: 240, flexShrink: 0 }}
+          />
+        </div>
         <Table<TestCase>
-          dataSource={availCases}
+          dataSource={filterByKeyword(availCases, modalSearchText, (tc) => [
+            tc.name, tc.description ?? "", tc.case_type, caseTypeLabel(tc.case_type),
+            tc.priority, tc.endpoint_path ?? "", (tc.tags ?? []).join(" "),
+          ])}
           rowKey="id"
           rowSelection={{
             selectedRowKeys: selectedCaseIds,
@@ -627,22 +688,52 @@ export function TestSuiteList() {
           }}
           pagination={false}
           size="small"
+          scroll={{ y: 400 }}
           locale={{
             emptyText: (
               <AntEmpty
                 image={AntEmpty.PRESENTED_IMAGE_SIMPLE}
                 description={
                   <div>
-                    <div style={{ fontWeight: 600, color: "#2F2B3F", marginBottom: 4 }}>暂无可添加用例</div>
+                    <div style={{ fontWeight: 600, color: "#2F2B3F", marginBottom: 4 }}>
+                      {modalSearchText ? "暂无匹配的测试用例" : "暂无可管理用例"}
+                    </div>
                     <div style={{ fontSize: 12, color: "#9A94AD" }}>
-                      仅可添加当前项目中已审核通过、未加入该套件的测试用例。
+                      {modalSearchText
+                        ? "请调整关键词后重试。"
+                        : "当前项目暂无已审核通过的测试用例，或符合条件的用例已被禁用。"}
                     </div>
                   </div>
                 }
               />
             ),
           }}
-          columns={availCols}
+          columns={[
+            { title: "名称", dataIndex: "name", width: 200 },
+            { title: "类型", dataIndex: "case_type", width: 80, render: (v: string) => <CaseTypeCodeTag caseType={v} /> },
+            { title: "优先级", dataIndex: "priority", width: 60, render: (v: string) => <PriorityChip priority={v} /> },
+            {
+              title: "关联接口", width: 180,
+              render: (_: unknown, tc: TestCase) => tc.endpoint_method
+                ? <span>{methodTag(tc.endpoint_method)}<code style={{ fontSize: 12 }}>{tc.endpoint_path}</code></span>
+                : "-",
+            },
+            { title: "步骤", dataIndex: "step_count", width: 50, align: "center" as const },
+            {
+              title: "套件状态", width: 90,
+              render: (_: unknown, tc: TestCase) => {
+                const inSuite = initialSelectedIds.includes(tc.id);
+                const checked = selectedCaseIds.includes(tc.id);
+                if (inSuite && checked) {
+                  return <Tag style={{ background: "#F0EDFF", color: "#6F5ED6", border: "none", borderRadius: 4, fontSize: 10 }}>已在套件中</Tag>;
+                }
+                if (inSuite && !checked) {
+                  return <Tag style={{ background: "#FFECEF", color: "#D94A5D", border: "none", borderRadius: 4, fontSize: 10 }}>待移除</Tag>;
+                }
+                return <Tag style={{ background: "#EAF1FF", color: "#5277D6", border: "none", borderRadius: 4, fontSize: 10 }}>待添加</Tag>;
+              },
+            },
+          ]}
         />
       </Modal>
     </div>
