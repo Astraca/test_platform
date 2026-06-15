@@ -34,6 +34,23 @@ const PRIORITIES = ["P0", "P1", "P2", "P3"];
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 const ALL_METHODS = [{ value: "ALL", label: "全部" }, ...METHODS.map((m) => ({ value: m, label: m }))];
 
+/** Priority recommendations by case type */
+const PRIORITY_RECOMMENDATIONS: Record<string, string> = {
+  api: "P2",
+  flow: "P1",
+  auth: "P1",
+  file_upload: "P2",
+  boundary: "P2",
+  negative: "P2",
+  performance_basic: "P2",
+  e2e: "P1",
+};
+
+/** Case types that show the top-level endpoint selector */
+const TYPES_WITH_ENDPOINT = new Set([
+  "api", "auth", "file_upload", "boundary", "negative", "performance_basic",
+]);
+
 const METHOD_COLORS: Record<string, string> = {
   GET: "#059669",
   POST: "#3b82f6",
@@ -109,6 +126,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved, className
   const [saving, setSaving] = useState(false);
   const [rawBodyTexts, setRawBodyTexts] = useState<Record<number, string>>({});
   const [stepNameErrors, setStepNameErrors] = useState<Record<number, boolean>>({});
+  const [priorityTouched, setPriorityTouched] = useState(false);
 
   // Dirty tracking
   const initialSnapshot = useRef("");
@@ -124,6 +142,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved, className
       setPriority(testCase.priority);
       setEndpointId(testCase.endpoint_id);
       setTags(testCase.tags || []);
+      setPriorityTouched(false);
       const cloned = testCase.steps.map((s) => ({
         ...s,
         headers: { ...s.headers },
@@ -387,72 +406,126 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved, className
             </div>
             <div style={{ flex: 1 }}>
               <Form.Item label="类型">
-                <Select value={caseType} onChange={setCaseType} options={CASE_TYPES.map((t) => ({ value: t, label: <CaseTypeCodeTag caseType={t} /> }))} />
+                <Select
+                  value={caseType}
+                  onChange={(v) => {
+                    setCaseType(v);
+                    // Auto-recommend priority when user hasn't manually picked one
+                    if (!priorityTouched) {
+                      const rec = PRIORITY_RECOMMENDATIONS[v] || "P2";
+                      setPriority(rec);
+                    }
+                    // Clear top-level endpoint when switching to flow/e2e
+                    if (v === "flow" || v === "e2e") {
+                      setEndpointId(null);
+                    }
+                  }}
+                  options={CASE_TYPES.map((t) => ({ value: t, label: <CaseTypeCodeTag caseType={t} /> }))}
+                />
               </Form.Item>
             </div>
             <div style={{ flex: 1 }}>
               <Form.Item label="优先级">
-                <Select value={priority} onChange={setPriority} options={PRIORITIES.map((p) => ({ value: p, label: <PriorityChip priority={p} /> }))} />
+                <Select
+                  value={priority}
+                  onChange={(v) => {
+                    setPriority(v);
+                    setPriorityTouched(true);
+                  }}
+                  options={PRIORITIES.map((p) => ({ value: p, label: <PriorityChip priority={p} /> }))}
+                />
               </Form.Item>
             </div>
           </div>
-          <Form.Item label="关联接口">
-            <Select
-              allowClear
-              showSearch
-              placeholder="选择接口（可选）"
-              value={endpointId}
-              onChange={setEndpointId}
-              filterOption={(input, option) => {
-                const searchText = (option?.searchtext as string) || "";
-                return searchText.toLowerCase().includes(input.toLowerCase());
-              }}
-              options={endpoints.map((ep) => ({
-                value: ep.id,
-                searchtext: `${ep.method} ${ep.path}`,
-                disabled: !ep.enabled,
-                label: (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
-                    {methodCode(ep.method)}
-                    <code style={{ fontSize: 13 }}>{ep.path}</code>
-                    {!ep.enabled && (
-                      <Tag
-                        style={{
-                          background: "#F3F3F6",
-                          color: "#777386",
-                          border: "1px solid #C8C5D4",
-                          borderRadius: 4,
-                          fontSize: 10,
-                          lineHeight: "16px",
-                          padding: "0 5px",
-                        }}
-                      >
-                        已禁用
-                      </Tag>
-                    )}
-                  </span>
-                ),
-              }))}
-            />
-          </Form.Item>
-          {(() => {
-            const selEp = endpoints.find((ep) => ep.id === endpointId);
-            if (selEp && !selEp.enabled) {
-              return (
-                <Alert
-                  type="warning"
-                  showIcon
-                  style={{ marginBottom: 16, borderRadius: 8 }}
-                  message={
-                    <span style={{ fontSize: 12 }}>
-                      当前关联接口已禁用，不能审核或执行。请更换接口或启用该接口。
-                    </span>
-                  }
+          {/* Top-level endpoint selector — hidden for flow/e2e */}
+          {TYPES_WITH_ENDPOINT.has(caseType) ? (
+            <>
+              <Form.Item label="关联接口">
+                <Select
+                  allowClear
+                  showSearch
+                  placeholder="选择接口（可选）"
+                  value={endpointId}
+                  onChange={setEndpointId}
+                  filterOption={(input, option) => {
+                    const searchText = (option?.searchtext as string) || "";
+                    return searchText.toLowerCase().includes(input.toLowerCase());
+                  }}
+                  options={endpoints.map((ep) => ({
+                    value: ep.id,
+                    searchtext: `${ep.method} ${ep.path}`,
+                    disabled: !ep.enabled,
+                    label: (
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        {methodCode(ep.method)}
+                        <code style={{ fontSize: 13 }}>{ep.path}</code>
+                        {!ep.enabled && (
+                          <Tag
+                            style={{
+                              background: "#F3F3F6",
+                              color: "#777386",
+                              border: "1px solid #C8C5D4",
+                              borderRadius: 4,
+                              fontSize: 10,
+                              lineHeight: "16px",
+                              padding: "0 5px",
+                            }}
+                          >
+                            已禁用
+                          </Tag>
+                        )}
+                      </span>
+                    ),
+                  }))}
                 />
-              );
-            }
-            return null;
-          })()}
+              </Form.Item>
+              {!endpointId && (
+                <div style={{ fontSize: 11, color: "#9a94ad", marginTop: -8, marginBottom: 12 }}>
+                  未关联接口资产时，该用例不参与接口覆盖率统计。
+                </div>
+              )}
+              {(() => {
+                const selEp = endpoints.find((ep) => ep.id === endpointId);
+                if (selEp && !selEp.enabled) {
+                  return (
+                    <Alert
+                      type="warning"
+                      showIcon
+                      style={{ marginBottom: 16, borderRadius: 8 }}
+                      message={
+                        <span style={{ fontSize: 12 }}>
+                          当前关联接口已禁用，不能审核或执行。请更换接口或启用该接口。
+                        </span>
+                      }
+                    />
+                  );
+                }
+                return null;
+              })()}
+            </>
+          ) : caseType === "flow" ? (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16, borderRadius: 8 }}
+              message={
+                <span style={{ fontSize: 12 }}>
+                  流程用例请在每个测试步骤中分别选择接口。
+                </span>
+              }
+            />
+          ) : caseType === "e2e" ? (
+            <Alert
+              type="info"
+              showIcon
+              style={{ marginBottom: 16, borderRadius: 8 }}
+              message={
+                <span style={{ fontSize: 12 }}>
+                  端到端用例暂不强制关联接口，可在后续步骤中配置页面流程。
+                </span>
+              }
+            />
+          ) : null}
           <Form.Item label="标签">
             <Select
               mode="tags"
