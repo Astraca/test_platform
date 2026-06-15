@@ -12,7 +12,6 @@ import {
   Select,
   Tooltip,
   Switch,
-  Form,
   Modal,
   Empty as AntEmpty,
 } from "antd";
@@ -401,37 +400,56 @@ export function TestSuiteList() {
             {suiteStatusChip(editing.status)}
           </div>
         )}
-        <Form layout="vertical" size="middle">
-          <Form.Item label="名称" required>
-            <Input allowClear value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="套件名称" />
-          </Form.Item>
-          <Form.Item label="描述">
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+          {/* Row 1: 名称 + 失败时停止 */}
+          <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
+            <div style={{ flex: 1, minWidth: 200 }}>
+              <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 500, color: "#2F2B3F" }}>名称<span style={{ color: "#E76F7A" }}> *</span></div>
+              <Input allowClear value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="套件名称" />
+            </div>
+            <div style={{ width: 150, flexShrink: 0 }}>
+              <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 500, color: "#2F2B3F" }}>失败时停止</div>
+              <Switch checked={editStop} onChange={setEditStop} />
+            </div>
+          </div>
+
+          {/* Row 2: 类型 + 标签 */}
+          <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
+            <div style={{ width: 260, flexShrink: 0 }}>
+              <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 500, color: "#2F2B3F" }}>类型</div>
+              <Select
+                value={editType}
+                onChange={setEditType}
+                style={{ width: "100%" }}
+                options={SUITE_TYPES.map((t) => ({
+                  value: t,
+                  label: <SuiteTypeChip suiteType={t} />,
+                }))}
+              />
+            </div>
+            <div style={{ flex: 1, minWidth: 200 }}>
+              <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 500, color: "#2F2B3F" }}>标签</div>
+              <Select mode="tags" placeholder="输入标签后回车" value={editTags} onChange={setEditTags} style={{ width: "100%" }} />
+            </div>
+          </div>
+
+          {/* Row 3: 描述 */}
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 500, color: "#2F2B3F" }}>描述</div>
             <Input.TextArea allowClear value={editDesc} onChange={(e) => setEditDesc(e.target.value)} rows={2} />
-          </Form.Item>
-          <Form.Item label="类型">
-            <Select
-              value={editType}
-              onChange={setEditType}
-              options={SUITE_TYPES.map((t) => ({
-                value: t,
-                label: <SuiteTypeChip suiteType={t} />,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item label="失败时停止">
-            <Switch checked={editStop} onChange={setEditStop} />
-          </Form.Item>
-          <Form.Item label="标签">
-            <Select mode="tags" placeholder="输入标签后回车" value={editTags} onChange={setEditTags} />
-          </Form.Item>
-          <Form.Item label="套件变量 (JSON)">
+          </div>
+
+          {/* Block 4: 套件变量 JSON */}
+          <div>
+            <div style={{ marginBottom: 4, fontSize: 13, fontWeight: 500, color: "#2F2B3F" }}>套件变量 (JSON)</div>
             <JsonCodeEditor
               value={editVars}
               onChange={setEditVars}
               height={120}
             />
-          </Form.Item>
-        </Form>
+          </div>
+        </div>
       </Drawer>
 
       {/* Detail Drawer */}
