@@ -456,7 +456,7 @@ export function TestCaseList() {
 
       {/* Table */}
       {!loading && data.length === 0 ? (
-        <Empty message="暂无用例" />
+        <Empty message="暂无测试用例" />
       ) : (
         <div className="soft-card" style={{ padding: 0 }}>
           <Table<TestCase>
