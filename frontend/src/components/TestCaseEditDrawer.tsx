@@ -229,6 +229,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved, className
       );
       setDirty(false);
       onSaved();
+      onClose();
       return true;
     } catch (e) {
       message.error(`保存失败：${(e as Error).message}`);
@@ -236,7 +237,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved, className
     } finally {
       setSaving(false);
     }
-  }, [name, description, caseType, priority, endpointId, tags, steps, rawBodyTexts, testCase.id, onSaved]);
+  }, [name, description, caseType, priority, endpointId, tags, steps, rawBodyTexts, testCase.id, onSaved, onClose]);
 
   // ── Close guard ─────────────────────────────────────────────────────
 

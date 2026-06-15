@@ -114,10 +114,7 @@ export function TestCaseList() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
 
-  // New case
-  const [newName, setNewName] = useState("");
-
-  // Detail drawer
+  // Edit drawer
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailCase, setDetailCase] = useState<TestCase | null>(null);
 
@@ -158,17 +155,12 @@ export function TestCaseList() {
   // ── Actions ───────────────────────────────────────────────────────────
 
   const handleCreate = async () => {
-    if (!newName.trim()) {
-      message.warning("请输入用例名称");
-      return;
-    }
     try {
       const created = await createTestCase(pid, {
-        name: newName.trim(),
+        name: "新建用例",
         source: "manual",
         steps: [],
       });
-      setNewName("");
       message.success("用例已创建，请完善类型、优先级和步骤");
       // Refresh list and open edit drawer for the new case
       const params: Record<string, string> = { page: "1", page_size: String(pageSize) };
@@ -438,19 +430,9 @@ export function TestCaseList() {
         </Space>
 
         {/* Right: create button */}
-        <Space wrap size="middle">
-          <Input
-            allowClear
-            placeholder="用例名称"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            onPressEnter={handleCreate}
-            style={{ width: 180 }}
-          />
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate} style={{ flexShrink: 0 }}>
-            新建用例
-          </Button>
-        </Space>
+        <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate} style={{ flexShrink: 0 }}>
+          新建用例
+        </Button>
 
       </div>
 
