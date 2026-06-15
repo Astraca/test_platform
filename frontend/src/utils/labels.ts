@@ -81,6 +81,21 @@ export function formatDateTime(value: string | null): string {
   return new Date(value).toLocaleString("zh-CN");
 }
 
+export function formatRelativeTime(value: string | null): string {
+  if (!value) return "-";
+  const now = Date.now();
+  const then = new Date(value).getTime();
+  const diffSec = Math.floor((now - then) / 1000);
+  if (diffSec < 60) return "刚刚";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} 分钟前`;
+  const diffHour = Math.floor(diffMin / 60);
+  if (diffHour < 24) return `${diffHour} 小时前`;
+  const diffDay = Math.floor(diffHour / 24);
+  if (diffDay < 7) return `${diffDay} 天前`;
+  return new Date(value).toLocaleString("zh-CN");
+}
+
 export function formatDate(value: string | null): string {
   if (!value) return "-";
   return new Date(value).toLocaleDateString("zh-CN");

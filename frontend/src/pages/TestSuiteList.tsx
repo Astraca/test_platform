@@ -39,6 +39,7 @@ import { listTestCases } from "../api/testCases";
 import type { TestSuite, TestCase, SuiteCaseLink } from "../types/models";
 import {
   SourceCodeTag,
+  StatusCodeTag,
   ErrorBlock,
   Empty,
   PriorityChip,
@@ -46,7 +47,7 @@ import {
   SuiteTypeChip,
   JsonCodeEditor,
 } from "../components";
-import { formatDateTime, suiteStatusLabel, suiteTypeLabel, sourceLabel, caseTypeLabel } from "../utils/labels";
+import { formatDateTime, formatRelativeTime, suiteStatusLabel, suiteTypeLabel, sourceLabel, caseTypeLabel } from "../utils/labels";
 import { filterByKeyword } from "../utils/search";
 
 const RUNNER_READY = false;
@@ -349,6 +350,16 @@ export function TestSuiteList() {
 
   // ── Delete ────────────────────────────────────────────────────────
 
+  const handleToggleStopOnFailure = async (s: TestSuite, checked: boolean) => {
+    try {
+      await updateTestSuite(s.id, { stop_on_failure: checked });
+      message.success("已更新失败时停止策略");
+      load();
+    } catch (e) {
+      message.error(`更新失败：${(e as Error).message}`);
+    }
+  };
+
   const handleDelete = async (id: number) => {
     await deleteTestSuite(id);
     message.success("套件已删除");
@@ -411,11 +422,20 @@ export function TestSuiteList() {
                 </Space>
               </div>
               {s.description && <p style={{ color: "#6D6780", margin: "0 0 8px", fontSize: 13 }}>{s.description}</p>}
-              <div style={{ display: "flex", gap: 24, fontSize: 13, color: "#9A94AD" }}>
+              <div style={{ display: "flex", gap: 20, fontSize: 13, color: "#9A94AD", alignItems: "center", flexWrap: "wrap" }}>
                 <span>用例：<b style={{ color: "#2F2B3F" }}>{s.case_count}</b></span>
-                <span>失败时停止：{s.stop_on_failure ? "是" : "否"}</span>
+                <Tooltip title={s.stop_on_failure ? "用例失败后停止执行后续用例" : "用例失败后继续执行后续用例"}>
+                  <Space size={4}>
+                    <span>失败时停止</span>
+                    <Switch size="small" checked={s.stop_on_failure}
+                      disabled={s.status === "disabled"}
+                      onChange={(v) => handleToggleStopOnFailure(s, v)} />
+                  </Space>
+                </Tooltip>
                 <span>创建：{formatDateTime(s.created_at)}</span>
-                <span>更新：{formatDateTime(s.updated_at)}</span>
+                <Tooltip title={formatDateTime(s.updated_at)}>
+                  <span>更新：{formatRelativeTime(s.updated_at)}</span>
+                </Tooltip>
               </div>
             </div>
           ))}
@@ -584,32 +604,40 @@ export function TestSuiteList() {
                           ),
                         },
                         {
-                          title: "状态", width: 120,
+                          title: "状态", width: 110,
+                          render: (_: unknown, l: SuiteCaseLink) => (
+                            l.test_case ? <StatusCodeTag status={l.test_case.status} /> : null
+                          ),
+                        },
+                        {
+                          title: "可执行性", width: 110,
                           render: (_: unknown, l: SuiteCaseLink) => {
                             const av = getAvailability(l.test_case, l.enabled);
-                            return av.ok ? null : (
-                              <Tag style={{ background: "#FFECEF", color: "#D94A5D", border: "none", borderRadius: 4, fontSize: 10 }}>
-                                {av.reason}
-                              </Tag>
+                            return av.ok ? (
+                              <Tag style={{ background: "#EAF8F1", color: "#2F8F66", border: "none", borderRadius: 4, fontSize: 10 }}>可执行</Tag>
+                            ) : (
+                              <Tag style={{ background: "#FFECEF", color: "#D94A5D", border: "none", borderRadius: 4, fontSize: 10 }}>{av.reason}</Tag>
                             );
                           },
                         },
                         {
-                          title: "套件内启用", width: 80,
+                          title: "套件内启用", width: 90, align: "center",
                           render: (_: unknown, l: SuiteCaseLink) => (
-                            <Switch size="small" checked={l.enabled}
-                              onChange={(v) => handleToggleCase(detailSuite.id, l.test_case_id, v)} />
+                            <Tooltip title={l.enabled ? "该用例会参与套件执行" : "该用例已在当前套件中停用"}>
+                              <Switch size="small" checked={l.enabled}
+                                onChange={(v) => handleToggleCase(detailSuite.id, l.test_case_id, v)} />
+                            </Tooltip>
                           ),
                         },
                         {
                           title: "操作", width: 140,
                           render: (_: unknown, l: SuiteCaseLink, idx: number) => (
                             <Space size={4}>
-                              <Tooltip title="上移">
+                              <Tooltip title="提前执行该用例">
                                 <Button size="small" icon={<UpOutlined />} disabled={idx === 0}
                                   onClick={() => handleMoveUp(detailSuite.id, l.test_case_id, l.execution_order)} />
                               </Tooltip>
-                              <Tooltip title="下移">
+                              <Tooltip title="延后执行该用例">
                                 <Button size="small" icon={<DownOutlined />} disabled={idx === sorted.length - 1}
                                   onClick={() => handleMoveDown(detailSuite.id, l.test_case_id, l.execution_order)} />
                               </Tooltip>
