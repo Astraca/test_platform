@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams } from "react-router-dom";
 import {
   Button,
@@ -14,6 +14,7 @@ import {
   Switch,
   Form,
   Modal,
+  Empty as AntEmpty,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import {
@@ -44,8 +45,10 @@ import {
   Empty,
   PriorityChip,
   CaseTypeCodeTag,
+  SuiteTypeChip,
+  JsonCodeEditor,
 } from "../components";
-import { formatDateTime, suiteTypeLabel, suiteStatusLabel } from "../utils/labels";
+import { formatDateTime, suiteStatusLabel } from "../utils/labels";
 
 const RUNNER_READY = false;
 
@@ -54,20 +57,6 @@ const SUITE_TYPES = ["module", "flow", "smoke", "regression", "negative", "custo
 const METHOD_COLORS: Record<string, string> = {
   GET: "#059669", POST: "#3b82f6", PUT: "#d97706", PATCH: "#8b5cf6", DELETE: "#ef4444",
 };
-
-const SUITE_TYPE_COLORS: Record<string, string> = {
-  smoke: "#f0b45c", regression: "#7b9ff2", module: "#5bb98c",
-  flow: "#5277D6", negative: "#e76f7a", custom: "#6D6780",
-};
-
-function suiteTypeTag(st: string) {
-  const c = SUITE_TYPE_COLORS[st] || "#6D6780";
-  return (
-    <Tag style={{ background: c, color: "#fff", border: "none", borderRadius: 4, fontSize: 11 }}>
-      {suiteTypeLabel(st)}
-    </Tag>
-  );
-}
 
 function suiteStatusChip(ss: string) {
   const isActive = ss !== "disabled";
@@ -103,9 +92,10 @@ export function TestSuiteList() {
   const [data, setData] = useState<TestSuite[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [pageSize] = useState(10);
+  const [page] = useState(1);
+  const [pageSize] = useState(50);
   const [keyword, setKeyword] = useState("");
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Create / Edit drawer
   const [editOpen, setEditOpen] = useState(false);
@@ -140,6 +130,15 @@ export function TestSuiteList() {
 
   useEffect(() => { load(); }, [load]);
 
+  // ── Debounced keyword ──────────────────────────────────────────────
+
+  const [searchText, setSearchText] = useState("");
+  const handleSearchChange = (v: string) => {
+    setSearchText(v);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => setKeyword(v), 300);
+  };
+
   // ── Create / Edit ──────────────────────────────────────────────────
 
   const openCreate = () => {
@@ -166,7 +165,14 @@ export function TestSuiteList() {
 
   const handleSave = async () => {
     if (!editName.trim()) { message.warning("请输入套件名称"); return; }
-    try { JSON.parse(editVars); } catch { message.error("套件变量不是合法 JSON"); return; }
+    try {
+      const parsed = JSON.parse(editVars);
+      if (typeof parsed !== "object" || Array.isArray(parsed) || parsed === null) {
+        message.error("套件变量必须是合法 JSON 对象"); return;
+      }
+    } catch {
+      message.error("套件变量必须是合法 JSON 对象"); return;
+    }
     setEditSaving(true);
     try {
       const payload: Record<string, unknown> = {
@@ -211,9 +217,7 @@ export function TestSuiteList() {
     const links = detailSuite?.case_links || [];
     if (order <= 1) return;
     const prev = links.find((l) => l.execution_order === order - 1);
-    const items = [
-      { test_case_id: tcId, execution_order: order - 1 },
-    ];
+    const items = [{ test_case_id: tcId, execution_order: order - 1 }];
     if (prev) items.push({ test_case_id: prev.test_case_id, execution_order: order });
     await reorderSuiteCases(suiteId, items);
     refreshDetail(suiteId);
@@ -223,9 +227,7 @@ export function TestSuiteList() {
     const links = detailSuite?.case_links || [];
     if (order >= links.length) return;
     const next = links.find((l) => l.execution_order === order + 1);
-    const items = [
-      { test_case_id: tcId, execution_order: order + 1 },
-    ];
+    const items = [{ test_case_id: tcId, execution_order: order + 1 }];
     if (next) items.push({ test_case_id: next.test_case_id, execution_order: order });
     await reorderSuiteCases(suiteId, items);
     refreshDetail(suiteId);
@@ -246,7 +248,7 @@ export function TestSuiteList() {
     refreshDetail(suiteId);
   };
 
-  // ── Add cases modal ───────────────────────────────────────────────
+  // ── Add cases modal ────────────────────────────────────────────────
 
   const openAddModal = async (suiteId: number) => {
     setAddSuiteId(suiteId);
@@ -261,7 +263,10 @@ export function TestSuiteList() {
   };
 
   const handleAddCases = async () => {
-    if (!addSuiteId || selectedCaseIds.length === 0) { message.warning("请选择要添加的用例"); return; }
+    if (!addSuiteId || selectedCaseIds.length === 0) {
+      message.warning("请选择要添加的用例");
+      return;
+    }
     let added = 0;
     for (const cid of selectedCaseIds) {
       try {
@@ -284,7 +289,7 @@ export function TestSuiteList() {
     load();
   };
 
-  // ── Add cases modal table columns ────────────────────────────────
+  // ── Table columns ─────────────────────────────────────────────────
 
   const availCols: ColumnsType<TestCase> = [
     { title: "名称", dataIndex: "name", width: 200 },
@@ -317,16 +322,16 @@ export function TestSuiteList() {
         <Input
           allowClear
           placeholder="搜索套件名称或描述…"
-          value={keyword}
-          onChange={(e) => { setKeyword(e.target.value); setPage(1); }}
-          style={{ width: 240 }}
+          value={searchText}
+          onChange={(e) => handleSearchChange(e.target.value)}
+          style={{ width: 260 }}
         />
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>新建套件</Button>
       </div>
 
       {/* Suite cards */}
       {!loading && data.length === 0 ? (
-        <Empty message="暂无测试套件" />
+        <Empty message={keyword ? "暂无匹配的测试套件" : "暂无测试套件"} />
       ) : (
         <>
           {data.map((s) => (
@@ -335,7 +340,7 @@ export function TestSuiteList() {
                 <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
                   <h3 style={{ margin: 0, fontWeight: 600, color: "#2F2B3F" }}>{s.name}</h3>
                   <SourceCodeTag source={s.source} />
-                  {suiteTypeTag(s.suite_type)}
+                  <SuiteTypeChip suiteType={s.suite_type} />
                   {suiteStatusChip(s.status)}
                 </div>
                 <Space size={4}>
@@ -375,6 +380,12 @@ export function TestSuiteList() {
           </Space>
         }
       >
+        {editing && (
+          <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+            <SourceCodeTag source={editing.source} />
+            {suiteStatusChip(editing.status)}
+          </div>
+        )}
         <Form layout="vertical" size="middle">
           <Form.Item label="名称" required>
             <Input allowClear value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="套件名称" />
@@ -383,8 +394,14 @@ export function TestSuiteList() {
             <Input.TextArea allowClear value={editDesc} onChange={(e) => setEditDesc(e.target.value)} rows={2} />
           </Form.Item>
           <Form.Item label="类型">
-            <Select value={editType} onChange={setEditType}
-              options={SUITE_TYPES.map((t) => ({ value: t, label: suiteTypeLabel(t) }))} />
+            <Select
+              value={editType}
+              onChange={setEditType}
+              options={SUITE_TYPES.map((t) => ({
+                value: t,
+                label: <SuiteTypeChip suiteType={t} />,
+              }))}
+            />
           </Form.Item>
           <Form.Item label="失败时停止">
             <Switch checked={editStop} onChange={setEditStop} />
@@ -393,12 +410,10 @@ export function TestSuiteList() {
             <Select mode="tags" placeholder="输入标签后回车" value={editTags} onChange={setEditTags} />
           </Form.Item>
           <Form.Item label="套件变量 (JSON)">
-            <Input.TextArea
-              rows={4}
+            <JsonCodeEditor
               value={editVars}
-              onChange={(e) => setEditVars(e.target.value)}
-              placeholder='{"key": "value"}'
-              style={{ fontFamily: "JetBrains Mono, monospace", fontSize: 12 }}
+              onChange={setEditVars}
+              height={120}
             />
           </Form.Item>
         </Form>
@@ -411,31 +426,69 @@ export function TestSuiteList() {
         onClose={() => setDetailOpen(false)}
         width={800}
         destroyOnClose
+        extra={
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => {
+              if (detailSuite) {
+                setDetailOpen(false);
+                openAddModal(detailSuite.id);
+              }
+            }}
+          >
+            添加用例
+          </Button>
+        }
       >
         {detailSuite && (
           <div>
             <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 16 }}>
               <SourceCodeTag source={detailSuite.source} />
-              {suiteTypeTag(detailSuite.suite_type)}
+              <SuiteTypeChip suiteType={detailSuite.suite_type} />
               {suiteStatusChip(detailSuite.status)}
             </div>
             {detailSuite.description && <p style={{ color: "#6D6780", marginBottom: 12 }}>{detailSuite.description}</p>}
+            {detailSuite.tags?.length > 0 && (
+              <div style={{ marginBottom: 12 }}>
+                {detailSuite.tags.map((t) => <Tag key={t}>{t}</Tag>)}
+              </div>
+            )}
             <div style={{ display: "flex", gap: 24, fontSize: 13, color: "#9A94AD", marginBottom: 16 }}>
               <span>用例：{detailSuite.case_count}</span>
               <span>失败时停止：{detailSuite.stop_on_failure ? "是" : "否"}</span>
               <span>创建：{formatDateTime(detailSuite.created_at)}</span>
+              <span>更新：{formatDateTime(detailSuite.updated_at)}</span>
             </div>
-            {Object.keys(detailSuite.suite_variables || {}).length > 0 && (
-              <div style={{ marginBottom: 16, background: "#faf8ff", borderRadius: 10, padding: 12, border: "1px solid #ebe7ff" }}>
-                <span style={{ fontWeight: 600, fontSize: 13, color: "#6F5ED6" }}>套件变量：</span>
-                <pre style={{ margin: "8px 0 0", fontSize: 12, color: "#2F2B3F" }}>
-                  {JSON.stringify(detailSuite.suite_variables, null, 2)}
-                </pre>
-              </div>
-            )}
+            <div style={{ marginBottom: 16, background: "#faf8ff", borderRadius: 10, padding: 12, border: "1px solid #ebe7ff" }}>
+              <span style={{ fontWeight: 600, fontSize: 13, color: "#6F5ED6" }}>套件变量：</span>
+              <pre style={{ margin: "8px 0 0", fontSize: 12, color: "#2F2B3F", whiteSpace: "pre-wrap" }}>
+                {JSON.stringify(detailSuite.suite_variables ?? {}, null, 2)}
+              </pre>
+            </div>
             <h4 style={{ color: "#6F5ED6", fontWeight: 600, marginBottom: 12, fontSize: 14 }}>用例列表（{detailSuite.case_count}）</h4>
             {detailSuite.case_count === 0 ? (
-              <Empty message="暂无用例，点击套件卡片上的「添加用例」按钮加入" />
+              <div style={{ textAlign: "center", padding: 40, background: "#faf8ff", borderRadius: 14, border: "1px solid #ebe7ff" }}>
+                <AntEmpty
+                  image={AntEmpty.PRESENTED_IMAGE_SIMPLE}
+                  description={
+                    <div>
+                      <div style={{ fontWeight: 600, color: "#2F2B3F", marginBottom: 4 }}>暂无用例</div>
+                      <div style={{ fontSize: 12, color: "#9A94AD" }}>
+                        将已审核通过的测试用例加入该套件，用于后续按顺序执行。
+                      </div>
+                    </div>
+                  }
+                >
+                  <Button type="primary" icon={<PlusOutlined />}
+                    onClick={() => {
+                      setDetailOpen(false);
+                      openAddModal(detailSuite.id);
+                    }}>
+                    添加用例
+                  </Button>
+                </AntEmpty>
+              </div>
             ) : (
               (() => {
                 const sorted = [...detailSuite.case_links].sort((a, b) => a.execution_order - b.execution_order);
@@ -497,9 +550,10 @@ export function TestSuiteList() {
         okText="添加选中"
         cancelText="取消"
         width={700}
+        okButtonProps={{ disabled: selectedCaseIds.length === 0 }}
       >
         <p style={{ color: "#6D6780", fontSize: 12, marginBottom: 12 }}>
-          仅展示当前项目已审核通过的用例。已存在于套件中的用例不可重复添加。
+          仅展示当前项目已审核通过的用例。
         </p>
         <Table<TestCase>
           dataSource={availCases}
@@ -510,6 +564,21 @@ export function TestSuiteList() {
           }}
           pagination={false}
           size="small"
+          locale={{
+            emptyText: (
+              <AntEmpty
+                image={AntEmpty.PRESENTED_IMAGE_SIMPLE}
+                description={
+                  <div>
+                    <div style={{ fontWeight: 600, color: "#2F2B3F", marginBottom: 4 }}>暂无可添加用例</div>
+                    <div style={{ fontSize: 12, color: "#9A94AD" }}>
+                      仅可添加当前项目中已审核通过、未加入该套件的测试用例。
+                    </div>
+                  </div>
+                }
+              />
+            ),
+          }}
           columns={availCols}
         />
       </Modal>

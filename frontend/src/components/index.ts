@@ -4,6 +4,7 @@ export { StatusCodeTag } from "./StatusCodeTag";
 export { SourceCodeTag } from "./SourceCodeTag";
 export { CaseTypeCodeTag } from "./CaseTypeCodeTag";
 export { PriorityChip } from "./PriorityChip";
+export { SuiteTypeChip } from "./SuiteTypeChip";
 export { TestCaseEditDrawer } from "./TestCaseEditDrawer";
 export { EndpointPathSelector } from "./EndpointPathSelector";
 export { JsonCodeEditor } from "./JsonCodeEditor";
