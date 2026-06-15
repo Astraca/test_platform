@@ -83,7 +83,7 @@ def test_test_case_crud_review_disable_and_duplicate(client: TestClient) -> None
     assert duplicate_response.status_code == 200
     duplicated = duplicate_response.json()
     assert duplicated["name"] == "List items updated 副本"
-    assert duplicated["status"] == "draft"
+    assert duplicated["status"] == "pending_review"
     assert len(duplicated["steps"]) == 1
 
     delete_response = client.delete(f"/api/test-cases/{test_case['id']}")

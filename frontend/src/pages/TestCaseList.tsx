@@ -215,7 +215,7 @@ export function TestCaseList() {
 
   const handleEnable = async (id: number) => {
     await enableTestCase(id);
-    message.success("用例已启用（草稿状态）");
+    message.success("用例已启用");
     load();
   };
 

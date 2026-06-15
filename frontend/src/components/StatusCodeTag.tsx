@@ -2,7 +2,7 @@ import { Tag } from "antd";
 import { statusLabel } from "../utils/labels";
 
 const statusStyleMap: Record<string, { bg: string; color: string }> = {
-  draft: { bg: "#F2F0FA", color: "#6D6780" },
+  draft: { bg: "#E8F0FE", color: "#4A6FA5" },
   pending_review: { bg: "#FFF4DE", color: "#B7791F" },
   approved: { bg: "#EAF8F1", color: "#2F8F66" },
   disabled: { bg: "#F1F1F4", color: "#8B8797" },

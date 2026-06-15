@@ -36,6 +36,7 @@ class TestCase(Base):
     priority: Mapped[str] = mapped_column(String(20), nullable=False, default="P2")
     source: Mapped[str] = mapped_column(String(50), nullable=False, default="manual")
     status: Mapped[str] = mapped_column(String(50), nullable=False, default="draft")
+    previous_status: Mapped[str | None] = mapped_column(String(50), nullable=True)
     tags: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     preconditions: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(

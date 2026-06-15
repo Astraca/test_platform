@@ -184,9 +184,15 @@ def update_test_case(db: Session, test_case: TestCase, payload: TestCaseUpdate) 
     if payload.steps is not None:
         test_case.steps = build_steps(payload.steps)
 
-    # Roll back approved status when structural fields are edited
-    if test_case.status == "approved" and _should_rollback_on_edit(payload):
+    structural = _should_rollback_on_edit(payload)
+
+    # Approved → draft when execution-relevant fields are edited
+    if test_case.status == "approved" and structural:
         test_case.status = "draft"
+
+    # Draft → pending_review when user fills in execution details
+    if test_case.status == "draft" and structural:
+        test_case.status = "pending_review"
 
     db.commit()
     db.refresh(test_case)
@@ -219,7 +225,8 @@ def return_to_draft(db: Session, test_case: TestCase) -> TestCase:
 
 
 def disable_test_case(db: Session, test_case: TestCase) -> TestCase:
-    """Disable a test case."""
+    """Disable a test case, remembering its previous status."""
+    test_case.previous_status = test_case.status
     test_case.status = "disabled"
     db.commit()
     db.refresh(test_case)
@@ -227,8 +234,9 @@ def disable_test_case(db: Session, test_case: TestCase) -> TestCase:
 
 
 def enable_test_case(db: Session, test_case: TestCase) -> TestCase:
-    """Re-enable a disabled test case (back to draft)."""
-    test_case.status = "draft"
+    """Re-enable a disabled test case, restoring its previous status."""
+    test_case.status = test_case.previous_status or "draft"
+    test_case.previous_status = None
     db.commit()
     db.refresh(test_case)
     return test_case
@@ -246,7 +254,7 @@ def duplicate_test_case(db: Session, test_case: TestCase) -> TestCase:
         case_type=test_case.case_type,
         priority=test_case.priority,
         source="manual",
-        status="draft",
+        status="pending_review",
         tags=list(test_case.tags),
         preconditions=dict(test_case.preconditions),
     )
