@@ -155,6 +155,17 @@ export interface SuiteCaseLink {
   execution_order: number;
   enabled: boolean;
   created_at: string;
+  test_case?: {
+    id: number;
+    name: string;
+    status: string;
+    case_type: string;
+    priority: string;
+    endpoint_method: string | null;
+    endpoint_path: string | null;
+    endpoint_enabled: boolean | null;
+    step_count: number;
+  };
 }
 
 // ── TestRun / TestResult ───────────────────────────────────────────────

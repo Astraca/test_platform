@@ -199,6 +199,12 @@ async def run_test_suite(suite_id: int, db: DbSession) -> TestRunRead:
     if suite is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Test suite not found")
 
+    if suite.status == "disabled":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="该套件已停用，不能执行",
+        )
+
     # Find default environment
     envs = environment_service.list_environments(db, suite.project_id)
     environment = next((e for e in envs if e.is_default), envs[0] if envs else None)

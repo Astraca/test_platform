@@ -116,8 +116,16 @@ def list_test_suites(
 
 
 def get_test_suite(db: Session, suite_id: int) -> TestSuite | None:
-    """Return a test suite by id."""
-    return db.get(TestSuite, suite_id)
+    """Return a test suite by id, with case links and test case details."""
+    from sqlalchemy.orm import selectinload
+
+    return db.scalars(
+        select(TestSuite)
+        .where(TestSuite.id == suite_id)
+        .options(
+            selectinload(TestSuite.case_links).selectinload(TestSuiteCase.test_case).selectinload(TestCase.endpoint),
+        )
+    ).unique().first()
 
 
 def update_test_suite(db: Session, suite: TestSuite, payload: TestSuiteUpdate) -> TestSuite:

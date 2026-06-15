@@ -55,6 +55,22 @@ class TestSuiteCaseReorderItem(BaseModel):
     enabled: bool | None = None
 
 
+class TestCaseBrief(BaseModel):
+    """Minimal test case info for suite detail lists."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    status: str
+    case_type: str = ""
+    priority: str = "P2"
+    endpoint_method: str | None = None
+    endpoint_path: str | None = None
+    endpoint_enabled: bool | None = None
+    step_count: int = 0
+
+
 class TestSuiteCaseRead(BaseModel):
     """Suite case association response schema."""
 
@@ -66,6 +82,7 @@ class TestSuiteCaseRead(BaseModel):
     execution_order: int
     enabled: bool
     created_at: datetime
+    test_case: TestCaseBrief | None = None
 
 
 class TestSuiteRead(TestSuiteBase):

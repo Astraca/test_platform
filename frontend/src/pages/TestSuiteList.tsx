@@ -37,7 +37,7 @@ import {
   reorderSuiteCases,
 } from "../api/testSuites";
 import { listTestCases } from "../api/testCases";
-import type { TestSuite, TestCase } from "../types/models";
+import type { TestSuite, TestCase, SuiteCaseLink } from "../types/models";
 import {
   SourceCodeTag,
   ErrorBlock,
@@ -83,6 +83,20 @@ function methodTag(m: string) {
       {m}
     </code>
   );
+}
+
+interface CaseAvailability { ok: boolean; reason: string; }
+
+function getAvailability(tc: SuiteCaseLink["test_case"], suiteCaseEnabled: boolean): CaseAvailability {
+  if (!tc) return { ok: false, reason: "数据缺失" };
+  if (!suiteCaseEnabled) return { ok: false, reason: "套件内停用" };
+  if (tc.status === "draft") return { ok: false, reason: "草稿" };
+  if (tc.status === "pending_review") return { ok: false, reason: "待审核" };
+  if (tc.status === "disabled") return { ok: false, reason: "用例已禁用" };
+  if (tc.endpoint_enabled === false) return { ok: false, reason: "关联接口已禁用" };
+  if (!tc.step_count || tc.step_count === 0) return { ok: false, reason: "缺少测试步骤" };
+  if (tc.status === "approved") return { ok: true, reason: "" };
+  return { ok: false, reason: "不可执行" };
 }
 
 export function TestSuiteList() {
@@ -363,7 +377,9 @@ export function TestSuiteList() {
                   <Tooltip title={!RUNNER_READY ? "测试执行器尚未接入，暂不能执行套件" : "执行套件"}>
                     <Button size="small" icon={<ThunderboltOutlined />} disabled />
                   </Tooltip>
-                  <Tooltip title="添加用例"><Button size="small" icon={<PlusOutlined />} onClick={() => openAddModal(s.id)} /></Tooltip>
+                  <Tooltip title={s.status === "disabled" ? "该套件已停用，不能添加用例" : "添加用例"}>
+                    <Button size="small" icon={<PlusOutlined />} onClick={() => openAddModal(s.id)} disabled={s.status === "disabled"} />
+                  </Tooltip>
                   <Popconfirm title="确认删除该套件？" description="删除套件不会删除其中的测试用例。" onConfirm={() => handleDelete(s.id)} okText="确定" cancelText="取消">
                     <Tooltip title="删除"><Button size="small" danger icon={<DeleteOutlined />} /></Tooltip>
                   </Popconfirm>
@@ -460,18 +476,12 @@ export function TestSuiteList() {
         width={800}
         destroyOnClose
         extra={
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              if (detailSuite) {
-                setDetailOpen(false);
-                openAddModal(detailSuite.id);
-              }
-            }}
-          >
-            添加用例
-          </Button>
+          detailSuite && detailSuite.status !== "disabled" ? (
+            <Button type="primary" icon={<PlusOutlined />}
+              onClick={() => { setDetailOpen(false); openAddModal(detailSuite.id); }}>
+              添加用例
+            </Button>
+          ) : undefined
         }
       >
         {detailSuite && (
@@ -487,92 +497,109 @@ export function TestSuiteList() {
                 {detailSuite.tags.map((t) => <Tag key={t}>{t}</Tag>)}
               </div>
             )}
-            <div style={{ display: "flex", gap: 24, fontSize: 13, color: "#9A94AD", marginBottom: 16 }}>
-              <span>用例：{detailSuite.case_count}</span>
-              <span>失败时停止：{detailSuite.stop_on_failure ? "是" : "否"}</span>
-              <span>创建：{formatDateTime(detailSuite.created_at)}</span>
-              <span>更新：{formatDateTime(detailSuite.updated_at)}</span>
-            </div>
-            <div style={{ marginBottom: 16 }}>
-              <span style={{ fontWeight: 600, fontSize: 13, color: "#6F5ED6", marginBottom: 8, display: "block" }}>套件变量：</span>
-              <JsonCodeEditor
-                readOnly
-                value={JSON.stringify(detailSuite.suite_variables ?? {}, null, 2)}
-                onChange={() => {}}
-                height={200}
-              />
-            </div>
-            <h4 style={{ color: "#6F5ED6", fontWeight: 600, marginBottom: 12, fontSize: 14 }}>用例列表（{detailSuite.case_count}）</h4>
-            {detailSuite.case_count === 0 ? (
-              <div style={{ textAlign: "center", padding: 40, background: "#faf8ff", borderRadius: 14, border: "1px solid #ebe7ff" }}>
-                <AntEmpty
-                  image={AntEmpty.PRESENTED_IMAGE_SIMPLE}
-                  description={
-                    <div>
-                      <div style={{ fontWeight: 600, color: "#2F2B3F", marginBottom: 4 }}>暂无用例</div>
-                      <div style={{ fontSize: 12, color: "#9A94AD" }}>
-                        将已审核通过的测试用例加入该套件，用于后续按顺序执行。
-                      </div>
+            {(() => {
+              const sorted = [...detailSuite.case_links].sort((a, b) => a.execution_order - b.execution_order);
+              const executable = sorted.filter((l) => getAvailability(l.test_case, l.enabled).ok).length;
+              const unavailable = detailSuite.case_count - executable;
+              return (
+                <>
+                  <div style={{ display: "flex", gap: 24, fontSize: 13, color: "#9A94AD", marginBottom: 16, flexWrap: "wrap" }}>
+                    <span>用例：<b style={{ color: "#2F2B3F" }}>{detailSuite.case_count}</b></span>
+                    <span>可执行：<b style={{ color: "#2F8F66" }}>{executable}</b></span>
+                    {unavailable > 0 && <span>不可执行：<b style={{ color: "#D94A5D" }}>{unavailable}</b></span>}
+                    <span>失败时停止：{detailSuite.stop_on_failure ? "是" : "否"}</span>
+                    <span>创建：{formatDateTime(detailSuite.created_at)}</span>
+                  </div>
+                  <div style={{ marginBottom: 16 }}>
+                    <span style={{ fontWeight: 600, fontSize: 13, color: "#6F5ED6", marginBottom: 8, display: "block" }}>套件变量：</span>
+                    <JsonCodeEditor
+                      readOnly
+                      value={JSON.stringify(detailSuite.suite_variables ?? {}, null, 2)}
+                      onChange={() => {}}
+                      height={200}
+                    />
+                  </div>
+                  <h4 style={{ color: "#6F5ED6", fontWeight: 600, marginBottom: 12, fontSize: 14 }}>用例列表（{detailSuite.case_count}）</h4>
+                  {detailSuite.case_count === 0 ? (
+                    <div style={{ textAlign: "center", padding: 40, background: "#faf8ff", borderRadius: 14, border: "1px solid #ebe7ff" }}>
+                      <AntEmpty
+                        image={AntEmpty.PRESENTED_IMAGE_SIMPLE}
+                        description={
+                          <div>
+                            <div style={{ fontWeight: 600, color: "#2F2B3F", marginBottom: 4 }}>暂无用例</div>
+                            <div style={{ fontSize: 12, color: "#9A94AD" }}>
+                              将已审核通过的测试用例加入该套件，用于后续按顺序执行。
+                            </div>
+                          </div>
+                        }
+                      >
+                        <Button type="primary" icon={<PlusOutlined />}
+                          onClick={() => {
+                            setDetailOpen(false);
+                            openAddModal(detailSuite.id);
+                          }}>
+                          添加用例
+                        </Button>
+                      </AntEmpty>
                     </div>
-                  }
-                >
-                  <Button type="primary" icon={<PlusOutlined />}
-                    onClick={() => {
-                      setDetailOpen(false);
-                      openAddModal(detailSuite.id);
-                    }}>
-                    添加用例
-                  </Button>
-                </AntEmpty>
-              </div>
-            ) : (
-              (() => {
-                const sorted = [...detailSuite.case_links].sort((a, b) => a.execution_order - b.execution_order);
-                type Row = { key: number; order: number; tcId: number; enabled: boolean };
-                const rows: Row[] = sorted.map((l) => ({
-                  key: l.id, order: l.execution_order, tcId: l.test_case_id, enabled: l.enabled,
-                }));
-                return (
-                  <Table<Row>
-                    dataSource={rows}
-                    rowKey="key"
-                    pagination={false}
-                    size="small"
-                    columns={[
-                      { title: "#", width: 40, render: (_: unknown, __: Row, idx: number) => idx + 1 },
-                      { title: "用例 ID", dataIndex: "tcId", width: 80 },
-                      {
-                        title: "启用", width: 60,
-                        render: (_: unknown, r: Row) => (
-                          <Switch size="small" checked={r.enabled}
-                            onChange={(v) => handleToggleCase(detailSuite.id, r.tcId, v)} />
-                        ),
-                      },
-                      {
-                        title: "操作", width: 160,
-                        render: (_: unknown, r: Row, idx: number) => (
-                          <Space size={4}>
-                            <Tooltip title="上移">
-                              <Button size="small" icon={<UpOutlined />}
-                                onClick={() => handleMoveUp(detailSuite.id, r.tcId, r.order)}
-                                disabled={idx === 0} />
-                            </Tooltip>
-                            <Tooltip title="下移">
-                              <Button size="small" icon={<DownOutlined />}
-                                onClick={() => handleMoveDown(detailSuite.id, r.tcId, r.order)}
-                                disabled={idx === detailSuite.case_count - 1} />
-                            </Tooltip>
-                            <Popconfirm title="移出套件？" onConfirm={() => handleRemoveCase(detailSuite.id, r.tcId)}>
-                              <Tooltip title="移出"><Button size="small" danger icon={<DeleteOutlined />} /></Tooltip>
-                            </Popconfirm>
-                          </Space>
-                        ),
-                      },
-                    ]}
-                  />
-                );
-              })()
-            )}
+                  ) : (
+                    <Table<SuiteCaseLink>
+                      dataSource={sorted}
+                      rowKey="id"
+                      pagination={false}
+                      size="small"
+                      columns={[
+                        { title: "#", width: 40, render: (_: unknown, __: SuiteCaseLink, idx: number) => idx + 1 },
+                        {
+                          title: "用例名称", width: 160,
+                          render: (_: unknown, l: SuiteCaseLink) => (
+                            <span style={{ fontWeight: 500, opacity: getAvailability(l.test_case, l.enabled).ok ? 1 : 0.5 }}>
+                              {l.test_case?.name ?? `用例 ${l.test_case_id}`}
+                            </span>
+                          ),
+                        },
+                        {
+                          title: "状态", width: 120,
+                          render: (_: unknown, l: SuiteCaseLink) => {
+                            const av = getAvailability(l.test_case, l.enabled);
+                            return av.ok ? null : (
+                              <Tag style={{ background: "#FFECEF", color: "#D94A5D", border: "none", borderRadius: 4, fontSize: 10 }}>
+                                {av.reason}
+                              </Tag>
+                            );
+                          },
+                        },
+                        {
+                          title: "套件内启用", width: 80,
+                          render: (_: unknown, l: SuiteCaseLink) => (
+                            <Switch size="small" checked={l.enabled}
+                              onChange={(v) => handleToggleCase(detailSuite.id, l.test_case_id, v)} />
+                          ),
+                        },
+                        {
+                          title: "操作", width: 140,
+                          render: (_: unknown, l: SuiteCaseLink, idx: number) => (
+                            <Space size={4}>
+                              <Tooltip title="上移">
+                                <Button size="small" icon={<UpOutlined />} disabled={idx === 0}
+                                  onClick={() => handleMoveUp(detailSuite.id, l.test_case_id, l.execution_order)} />
+                              </Tooltip>
+                              <Tooltip title="下移">
+                                <Button size="small" icon={<DownOutlined />} disabled={idx === sorted.length - 1}
+                                  onClick={() => handleMoveDown(detailSuite.id, l.test_case_id, l.execution_order)} />
+                              </Tooltip>
+                              <Popconfirm title="移出套件？" onConfirm={() => handleRemoveCase(detailSuite.id, l.test_case_id)}>
+                                <Tooltip title="移出"><Button size="small" danger icon={<DeleteOutlined />} /></Tooltip>
+                              </Popconfirm>
+                            </Space>
+                          ),
+                        },
+                      ]}
+                    />
+                  )}
+                </>
+              );
+            })()}
           </div>
         )}
       </Drawer>
