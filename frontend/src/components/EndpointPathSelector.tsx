@@ -206,7 +206,11 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
                   fontSize: 11,
                   lineHeight: "20px",
                 }}
-                onClick={(e) => { e.stopPropagation(); setMethodFilter(mf.value); }}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setMethodFilter(mf.value);
+                }}
               >
                 {mf.label}
               </Tag>
