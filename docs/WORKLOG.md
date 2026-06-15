@@ -1230,7 +1230,7 @@ npm run build          # ✓ built
 | 相关模块 | Frontend / TestCaseEditDrawer / TestCaseList |
 | 完成人 | Claude Code |
 | 关联分支 | main |
-| 关联提交 | 提交后补充 |
+| 关联提交 | 8452697 |
 
 #### 完成内容
 
