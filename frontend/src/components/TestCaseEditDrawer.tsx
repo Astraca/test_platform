@@ -65,13 +65,16 @@ function methodCode(m: string) {
       style={{
         background: c,
         color: "#fff",
-        padding: "2px 8px",
         borderRadius: 4,
         fontWeight: 700,
         fontSize: 11,
-        lineHeight: "18px",
-        display: "inline-block",
-        verticalAlign: "middle",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        height: 24,
+        lineHeight: "24px",
+        padding: "0 8px",
+        margin: 0,
       }}
     >
       {m}
@@ -597,6 +600,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved, className
               style={{ flex: 1, minWidth: 100 }}
             />
             <Select
+              className="method-select"
               size="small"
               value={step.method}
               onChange={(v) => {
