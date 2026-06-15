@@ -7,7 +7,6 @@ import {
   Space,
   Popconfirm,
   Input,
-  Dropdown,
   Drawer,
   Tag,
   Tooltip,
@@ -19,7 +18,6 @@ import {
   EyeOutlined,
   EditOutlined,
   ThunderboltOutlined,
-  MoreOutlined,
   DeleteOutlined,
   CheckOutlined,
   RollbackOutlined,
@@ -27,7 +25,6 @@ import {
   PlayCircleOutlined,
   CopyOutlined,
 } from "@ant-design/icons";
-import type { MenuProps } from "antd";
 import {
   listTestCases,
   createTestCase,
@@ -298,101 +295,73 @@ export function TestCaseList() {
   };
 
   const renderActions = (tc: TestCase) => {
-    const items: MenuProps["items"] = [];
-
-    // Approve: draft or pending_review
-    if (tc.status === "draft" || tc.status === "pending_review") {
-      const check = canApprove(tc);
-      items.push({
-        key: "approve",
-        icon: <CheckOutlined />,
-        label: check.ok ? "审核通过" : (
-          <Tooltip title={check.reason}>
-            <span style={{ color: "#9a94ad" }}>审核通过（不满足条件）</span>
-          </Tooltip>
-        ),
-        disabled: !check.ok,
-        onClick: () => { if (check.ok) handleApprove(tc); },
-      });
-    }
-
-    // Return to draft: pending_review only
-    if (tc.status === "pending_review") {
-      items.push({
-        key: "return",
-        icon: <RollbackOutlined />,
-        label: "退回草稿",
-        onClick: () => handleReturnToDraft(tc.id),
-      });
-    }
-
-    // Disable: approved only
-    if (tc.status === "approved") {
-      items.push({
-        key: "disable",
-        icon: <StopOutlined />,
-        label: "禁用",
-        onClick: () => handleDisable(tc.id),
-      });
-    }
-
-    // Enable: disabled only
-    if (tc.status === "disabled") {
-      items.push({
-        key: "enable",
-        icon: <PlayCircleOutlined />,
-        label: "启用",
-        onClick: () => handleEnable(tc.id),
-      });
-    }
-
-    // Duplicate: all
-    items.push({
-      key: "duplicate",
-      icon: <CopyOutlined />,
-      label: "复制",
-      onClick: () => handleDuplicate(tc.id),
-    });
-
-    // Delete: all (with extra confirm for approved)
-    const deleteConfirm = tc.status === "approved"
-      ? "此用例已审核通过且可能有执行记录，确定删除？"
-      : "删除后不可恢复，确定删除？";
-    items.push({ type: "divider" });
-    items.push({
-      key: "delete",
-      icon: <DeleteOutlined />,
-      label: (
-        <Popconfirm
-          title={deleteConfirm}
-          onConfirm={() => handleDelete(tc.id)}
-          okText="确定删除"
-          cancelText="取消"
-        >
-          <span>删除</span>
-        </Popconfirm>
-      ),
-      danger: true,
-    });
-
     const canEdit = tc.status !== "disabled";
+    const canExec = tc.status === "approved";
+    const canApproveCheck = tc.status === "draft" || tc.status === "pending_review" ? canApprove(tc) : null;
 
     return (
-      <Space size="small">
-        <Button size="small" icon={<EyeOutlined />} onClick={() => openDetail(tc)} title="查看" />
-        <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(tc)} title="编辑" disabled={!canEdit} />
+      <Space size={4}>
+        <Tooltip title="查看详情">
+          <Button size="small" icon={<EyeOutlined />} onClick={() => openDetail(tc)} />
+        </Tooltip>
+        <Tooltip title={canEdit ? "编辑" : "已禁用，不可编辑"}>
+          <Button size="small" icon={<EditOutlined />} onClick={() => openEdit(tc)} disabled={!canEdit} />
+        </Tooltip>
+        {/* Approve: draft / pending_review */}
+        {canApproveCheck && (
+          <Tooltip title={canApproveCheck.ok ? "审核通过" : canApproveCheck.reason}>
+            <Button
+              size="small"
+              icon={<CheckOutlined />}
+              disabled={!canApproveCheck.ok}
+              onClick={() => { if (canApproveCheck.ok) handleApprove(tc); }}
+            />
+          </Tooltip>
+        )}
+        {/* Return to draft: pending_review */}
+        {tc.status === "pending_review" && (
+          <Tooltip title="退回草稿">
+            <Button size="small" icon={<RollbackOutlined />} onClick={() => handleReturnToDraft(tc.id)} />
+          </Tooltip>
+        )}
+        {/* Execute: approved only */}
         <Tooltip title={executeTooltip(tc)}>
           <Button
             size="small"
             icon={<ThunderboltOutlined />}
             onClick={() => handleRun(tc)}
-            disabled={tc.status !== "approved"}
-            title="执行"
+            disabled={!canExec}
           />
         </Tooltip>
-        <Dropdown menu={{ items }} trigger={["click"]}>
-          <Button size="small" icon={<MoreOutlined />} />
-        </Dropdown>
+        {/* Disable: approved only */}
+        {tc.status === "approved" && (
+          <Tooltip title="禁用">
+            <Button size="small" icon={<StopOutlined />} onClick={() => handleDisable(tc.id)} />
+          </Tooltip>
+        )}
+        {/* Enable: disabled only */}
+        {tc.status === "disabled" && (
+          <Tooltip title="启用">
+            <Button size="small" icon={<PlayCircleOutlined />} onClick={() => handleEnable(tc.id)} />
+          </Tooltip>
+        )}
+        {/* Duplicate: all */}
+        <Tooltip title="复制">
+          <Button size="small" icon={<CopyOutlined />} onClick={() => handleDuplicate(tc.id)} />
+        </Tooltip>
+        {/* Delete: all */}
+        <Popconfirm
+          title={tc.status === "approved"
+            ? "此用例已审核通过且可能有执行记录，确定删除？"
+            : "删除后不可恢复，确定删除？"}
+          onConfirm={() => handleDelete(tc.id)}
+          okText="确定删除"
+          cancelText="取消"
+        >
+          <Tooltip title="删除">
+            <Button size="small" danger icon={<DeleteOutlined />} />
+          </Tooltip>
+        </Popconfirm>
       </Space>
     );
   };
@@ -545,7 +514,7 @@ export function TestCaseList() {
               {
                 title: "优先级",
                 dataIndex: "priority",
-                width: 70,
+                width: 80,
                 render: (v: string) => <PriorityChip priority={v} />,
               },
               {
@@ -571,7 +540,7 @@ export function TestCaseList() {
               },
               {
                 title: "操作",
-                width: 180,
+                width: 260,
                 render: (_: unknown, r: TestCase) => renderActions(r),
               },
             ]}
