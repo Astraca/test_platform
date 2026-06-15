@@ -150,7 +150,7 @@ export function TestRunList() {
       </div>
 
       {/* Filter */}
-      <div style={{ marginBottom: 16, display: "flex", gap: 12, flexWrap: "wrap" }}>
+      <div style={{ marginBottom: 16, display: "flex", gap: 12, flexWrap: "wrap", justifyContent: "flex-end" }}>
         <Input allowClear placeholder="搜索执行名称…" value={keyword}
           onChange={(e) => setKeyword(e.target.value)} style={{ width: 220 }} />
         <Select placeholder="全部状态" allowClear style={{ width: 130 }}
@@ -164,7 +164,7 @@ export function TestRunList() {
       ) : (
         <div className="soft-card" style={{ padding: 0 }}>
           <Table<TestRun> dataSource={filteredData} rowKey="id"
-            pagination={{ defaultPageSize: 10, pageSizeOptions: [10, 20, 50], showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条` }}
+            pagination={{ defaultPageSize: 10, pageSizeOptions: [10, 20, 50], showSizeChanger: true, showTotal: (t: number) => `共 ${t} 条执行记录` }}
             columns={[
               {
                 title: "名称", dataIndex: "name",
@@ -175,11 +175,11 @@ export function TestRunList() {
               { title: "环境", dataIndex: "environment_name", width: 120, render: (v: string | null) => v || "-" },
               { title: "套件", dataIndex: "suite_name", width: 140, render: (v: string | null) => v || "-" },
               { title: "状态", dataIndex: "status", width: 90, render: (v: string) => runStatusTag(v) },
-              { title: "通过", dataIndex: "passed_count", width: 60, render: (v: number) => <span style={{ color: "#2F8F66", fontWeight: 700 }}>{v}</span> },
-              { title: "失败", dataIndex: "failed_count", width: 60, render: (v: number) => <span style={{ color: v > 0 ? "#D94A5D" : "#9A94AD", fontWeight: 700 }}>{v}</span> },
-              { title: "错误", dataIndex: "error_count", width: 60, render: (v: number) => <span style={{ color: v > 0 ? "#B7791F" : "#9A94AD", fontWeight: 700 }}>{v}</span> },
-              { title: "跳过", dataIndex: "skipped_count", width: 60, render: (v: number) => <span style={{ color: v > 0 ? "#6D6780" : "#9A94AD", fontWeight: 700 }}>{v}</span> },
-              { title: "时间", dataIndex: "started_at", width: 170, sorter: (a: TestRun, b: TestRun) => (a.started_at ?? "").localeCompare(b.started_at ?? ""),
+              { title: "通过", dataIndex: "passed_count", width: 60, render: (v: number) => <span style={{ display: "block", color: "#2F8F66", fontWeight: 700, textAlign: "center" }}>{v}</span> },
+              { title: "失败", dataIndex: "failed_count", width: 60, render: (v: number) => <span style={{ display: "block", color: v > 0 ? "#D94A5D" : "#9A94AD", fontWeight: 700, textAlign: "center" }}>{v}</span> },
+              { title: "错误", dataIndex: "error_count", width: 60, render: (v: number) => <span style={{ display: "block", color: v > 0 ? "#B7791F" : "#9A94AD", fontWeight: 700, textAlign: "center" }}>{v}</span> },
+              { title: "跳过", dataIndex: "skipped_count", width: 60, render: (v: number) => <span style={{ display: "block", color: v > 0 ? "#6D6780" : "#9A94AD", fontWeight: 700, textAlign: "center" }}>{v}</span> },
+              { title: "开始时间", dataIndex: "started_at", width: 170, sorter: (a: TestRun, b: TestRun) => (a.started_at ?? "").localeCompare(b.started_at ?? ""),
                 render: (v: string | null) => <code style={{ fontSize: 12, whiteSpace: "nowrap" }}>{formatDateTime(v)}</code> },
               {
                 title: "操作", width: 60,
