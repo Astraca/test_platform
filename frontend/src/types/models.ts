@@ -174,7 +174,9 @@ export interface TestRun {
   id: number;
   project_id: number;
   environment_id: number | null;
+  environment_name: string | null;
   suite_id: number | null;
+  suite_name: string | null;
   name: string;
   trigger_type: string;
   status: "pending" | "running" | "passed" | "failed" | "canceled" | "error";

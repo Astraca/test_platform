@@ -50,6 +50,14 @@ class TestRun(Base):
         DateTime(timezone=True), default=utc_now, nullable=False
     )
 
+    @property
+    def environment_name(self) -> str | None:
+        return self.environment.name if self.environment else None
+
+    @property
+    def suite_name(self) -> str | None:
+        return self.suite.name if self.suite else None
+
     project: Mapped["Project"] = relationship(back_populates="test_runs")
     environment: Mapped["Environment | None"] = relationship()
     suite: Mapped["TestSuite | None"] = relationship()

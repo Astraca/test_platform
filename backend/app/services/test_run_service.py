@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.models.environment import Environment
 from app.models.test_case import TestCase
@@ -154,13 +154,26 @@ async def execute_test_run(
 
 def list_test_runs(db: Session, project_id: int) -> list[TestRun]:
     """List test runs for a project."""
-    statement = select(TestRun).where(TestRun.project_id == project_id).order_by(TestRun.id.desc())
+    statement = (
+        select(TestRun)
+        .where(TestRun.project_id == project_id)
+        .options(selectinload(TestRun.environment), selectinload(TestRun.suite))
+        .order_by(TestRun.id.desc())
+    )
     return list(db.scalars(statement).unique().all())
 
 
 def get_test_run(db: Session, run_id: int) -> TestRun | None:
-    """Return a test run by id."""
-    return db.get(TestRun, run_id)
+    """Return a test run by id, with results."""
+    return db.scalars(
+        select(TestRun)
+        .where(TestRun.id == run_id)
+        .options(
+            selectinload(TestRun.environment),
+            selectinload(TestRun.suite),
+            selectinload(TestRun.results),
+        )
+    ).unique().first()
 
 
 def cancel_test_run(db: Session, run: TestRun) -> TestRun:

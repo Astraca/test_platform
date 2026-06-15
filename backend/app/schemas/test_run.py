@@ -56,7 +56,9 @@ class TestRunRead(BaseModel):
     id: int
     project_id: int
     environment_id: int | None
+    environment_name: str | None = None
     suite_id: int | None
+    suite_name: str | None = None
     name: str
     trigger_type: TriggerType
     status: RunStatus
@@ -80,7 +82,9 @@ class TestRunListRead(BaseModel):
     id: int
     project_id: int
     environment_id: int | None
+    environment_name: str | None = None
     suite_id: int | None
+    suite_name: str | None = None
     name: str
     trigger_type: TriggerType
     status: RunStatus
