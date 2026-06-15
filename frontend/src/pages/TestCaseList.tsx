@@ -127,6 +127,7 @@ export function TestCaseList() {
   // Edit drawer
   const [editOpen, setEditOpen] = useState(false);
   const [editCase, setEditCase] = useState<TestCase | null>(null);
+  const [editDrawerClass, setEditDrawerClass] = useState("");
 
   // ── Data loading ──────────────────────────────────────────────────────
 
@@ -181,7 +182,11 @@ export function TestCaseList() {
       const fresh = res.items.find((tc) => tc.id === created.id);
       if (fresh) {
         setEditCase(fresh);
-        setEditOpen(true);
+        setEditDrawerClass("edit-drawer-enter");
+        // Brief delay to let the list render before the drawer slides in
+        setTimeout(() => {
+          setEditOpen(true);
+        }, 150);
       }
     } catch (e) {
       message.error(`创建失败：${(e as Error).message}`);
@@ -260,6 +265,7 @@ export function TestCaseList() {
 
   const openEdit = (tc: TestCase) => {
     setEditCase(tc);
+    setEditDrawerClass("");
     setEditOpen(true);
   };
 
@@ -682,8 +688,9 @@ export function TestCaseList() {
         <TestCaseEditDrawer
           testCase={editCase}
           open={editOpen}
-          onClose={() => { setEditOpen(false); setEditCase(null); }}
+          onClose={() => { setEditOpen(false); setEditCase(null); setEditDrawerClass(""); }}
           onSaved={load}
+          className={editDrawerClass}
         />
       )}
     </div>

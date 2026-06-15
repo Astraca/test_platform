@@ -66,6 +66,7 @@ interface Props {
   open: boolean;
   onClose: () => void;
   onSaved: () => void;
+  className?: string;
 }
 
 /** Build a serializable snapshot for dirty comparison */
@@ -94,7 +95,7 @@ function buildSnapshot(
   });
 }
 
-export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) {
+export function TestCaseEditDrawer({ testCase, open, onClose, onSaved, className }: Props) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [caseType, setCaseType] = useState("api");
@@ -350,6 +351,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
       width={860}
       keyboard={false}
       maskClosable={false}
+      className={className}
       styles={{ body: { paddingTop: 0 } }}
       extra={
         <Space>
@@ -489,8 +491,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved }: Props) 
               size="small"
               value={step.method}
               onChange={(v) => {
-                updateStep(idx, { method: v });
-                // Clear path when switching method to trigger fresh endpoint search
+                updateStep(idx, { method: v, path: "/" });
               }}
               style={{ width: 100 }}
               options={ALL_METHODS.map((m) => ({

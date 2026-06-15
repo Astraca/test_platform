@@ -1218,6 +1218,56 @@ npm run build          # ✓ built
 3. 未在数据库层面添加 unique(project_id, name) 约束，仅 service 层校验。
 4. 步骤编辑器中的断言 path 字段、提取器编辑尚未提供图形化界面。
 
+---
+
+### 2026-06-15：新建用例自动打开编辑抽屉 + 步骤切换方法清空路径
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 新建用例自动打开编辑抽屉（动画过渡） + 步骤方法切换清空路径选择器 |
+| 状态 | DONE |
+| 变更类型 | feature |
+| 相关模块 | Frontend / TestCaseEditDrawer / TestCaseList |
+| 完成人 | Claude Code |
+| 关联分支 | main |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 新建测试用例后，列表刷新完成后延迟 150ms 自动打开编辑抽屉，形成视觉过渡效果。
+2. 编辑抽屉新增 CSS 入场动画（slide-in + fade-up），内容逐层错开出现。
+3. 新增步骤后切换"方法"选择器时，自动清空路径选择器为 `"/"`，避免旧路径与不匹配的方法残留。
+
+#### 功能变化
+
+1. 新建用例 → 列表刷新 → 短暂延迟 → 编辑抽屉带入场动画滑入。
+2. 步骤方法从 GET 切换为 POST 等时，路径自动重置，需重新选择/输入。
+
+#### 影响范围
+
+1. `frontend/src/pages/TestCaseList.tsx` — 新增 `editDrawerClass` 状态、150ms 延迟开门、animation class 传递。
+2. `frontend/src/components/TestCaseEditDrawer.tsx` — 接收 `className` prop 应用到 Drawer；方法 onChange 补上 `path: "/"` 清空逻辑。
+3. `frontend/src/styles.css` — 新增 `@keyframes drawerSlideIn`、`@keyframes drawerFadeUp` 及 `.edit-drawer-enter` 动画类。
+
+#### 验证结果
+
+```bash
+cd frontend && npm run lint     # 0 errors
+cd frontend && npm run build    # ✓ built in 376ms
+cd backend && uv run ruff check .  # All checks passed!
+cd backend && uv run pytest         # 184 passed
+```
+
+#### 遗留问题
+
+无。
+
+#### 后续任务
+
+无。
+
+---
+
 ## 6. 设计决策记录
 
 ### 决策记录模板
