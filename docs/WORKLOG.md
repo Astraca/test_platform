@@ -1268,6 +1268,52 @@ cd backend && uv run pytest         # 184 passed
 
 ---
 
+### 2026-06-15：优化测试用例交互与状态校验
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 执行守卫、审核条件补全、Runner 未就绪 501、文案规范化 |
+| 状态 | DONE |
+| 变更类型 | feature / fix |
+| 相关模块 | Frontend / Backend / TestCase / TestRun |
+| 完成人 | Claude Code |
+| 关联分支 | main |
+| 关联提交 | 9c18bcc |
+
+#### 完成内容
+
+1. 前端新增 `RUNNER_READY = false` 常量，执行按钮全面校验：status=approved + step_count > 0 + runnerReady。
+2. 执行按钮 Tooltip 分层提示：Runner 未就绪 > 草稿未审核 > 待审核 > 已禁用 > 缺步骤 > 可执行。
+3. 前端 `canApprove` 补充 `case_type` 非空校验，与后端保持一致。
+4. 操作列 Tooltip 文案语义化（编辑用例/复制用例/删除用例），Popconfirm 格式化为 title + description。
+5. 后端 Config 新增 `RUNNER_READY` 设置（默认 false），所有 Run 端点（case/suite/project）未就绪时返回 501。
+6. 测试 conftest 新增 `autouse` fixture 默认启用 RUNNER_READY，新增 2 个 501 测试。
+
+#### 影响范围
+
+1. `frontend/src/pages/TestCaseList.tsx` — RUNNER_READY、canExecute、executeTooltip 重写。
+2. `backend/app/core/config.py` — 新增 runner_ready。
+3. `backend/app/api/routes_test_cases.py` — run 501 守卫。
+4. `backend/app/api/routes_test_suites.py` — run 501 守卫。
+5. `backend/app/api/routes_test_runs.py` — run 501 守卫。
+6. `backend/app/tests/conftest.py` — 新增 autouse fixture 设置 RUNNER_READY=true。
+7. `backend/app/tests/unit/test_run_endpoints.py` — 新增 2 个 501 测试。
+
+#### 验证结果
+
+```bash
+npm run lint   # 0 errors
+npm run build  # ✓ built
+uv run ruff check .  # All checks passed!
+uv run pytest         # 186 passed
+```
+
+#### 遗留问题
+
+无。
+
+---
+
 ## 6. 设计决策记录
 
 ### 决策记录模板
