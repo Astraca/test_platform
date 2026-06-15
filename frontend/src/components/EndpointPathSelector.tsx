@@ -1,15 +1,14 @@
-import { useEffect, useState, useMemo } from "react";
-import { AutoComplete, Tag, Space, Alert } from "antd";
+import { useEffect, useState, useMemo, useRef } from "react";
+import { Input, Tag, Alert } from "antd";
 import type { Endpoint } from "../types/models";
 import { listEndpoints } from "../api/endpoints";
 
 const METHOD_COLORS: Record<string, string> = {
-  GET: "#059669",
-  POST: "#3b82f6",
-  PUT: "#d97706",
-  PATCH: "#8b5cf6",
-  DELETE: "#ef4444",
+  GET: "#059669", POST: "#3b82f6", PUT: "#d97706", PATCH: "#8b5cf6", DELETE: "#ef4444",
 };
+
+const REAL_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+const METHOD_FILTERS = [{ value: "ALL", label: "全部方法" }, ...REAL_METHODS.map((m) => ({ value: m, label: m }))];
 
 interface Props {
   projectId: number;
@@ -19,58 +18,22 @@ interface Props {
   disabled?: boolean;
 }
 
-function epLabel(ep: Endpoint, dimmed: boolean) {
+function methodTag(m: string) {
+  const c = METHOD_COLORS[m] || "#6b7280";
   return (
-    <Space size={8} style={{ display: "flex", alignItems: "center", opacity: dimmed ? 0.45 : 1 }}>
-      <Tag
-        style={{
-          background: METHOD_COLORS[ep.method] || "#6b7280",
-          color: "#fff",
-          border: "none",
-          fontWeight: 700,
-          fontSize: 10,
-          borderRadius: 4,
-          padding: "0 6px",
-          lineHeight: "18px",
-          flexShrink: 0,
-        }}
-      >
-        {ep.method}
-      </Tag>
-      <code style={{ fontSize: 13 }}>{ep.path}</code>
-      {ep.summary && (
-        <span style={{ fontSize: 11, color: "#9a94ad", flexShrink: 0 }}>
-          {ep.summary.length > 30 ? ep.summary.slice(0, 30) + "…" : ep.summary}
-        </span>
-      )}
-      {!ep.enabled && (
-        <Tag
-          style={{
-            background: "#F3F3F6",
-            color: "#777386",
-            border: "1px solid #C8C5D4",
-            borderRadius: 4,
-            fontSize: 10,
-            lineHeight: "16px",
-            padding: "0 5px",
-          }}
-        >
-          已禁用
-        </Tag>
-      )}
-    </Space>
+    <code style={{ background: c, color: "#fff", padding: "1px 8px", borderRadius: 4, fontWeight: 700, fontSize: 11, lineHeight: "18px", flexShrink: 0 }}>
+      {m}
+    </code>
   );
 }
 
 export function EndpointPathSelector({ projectId, method, path, onChange, disabled }: Props) {
   const [endpoints, setEndpoints] = useState<Endpoint[]>([]);
   const [inputValue, setInputValue] = useState(path || "");
-
-  useEffect(() => {
-    listEndpoints(projectId)
-      .then(setEndpoints)
-      .catch(() => setEndpoints([]));
-  }, [projectId]);
+  const [open, setOpen] = useState(false);
+  const [methodFilter, setMethodFilter] = useState("ALL");
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   // Sync external path changes
   useEffect(() => {
@@ -80,101 +43,239 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
 
-  // Find the endpoint matching the currently bound path
+  useEffect(() => {
+    listEndpoints(projectId).then(setEndpoints).catch(() => setEndpoints([]));
+  }, [projectId]);
+
+  // Find the endpoint matching the currently bound path+method
   const boundEp = useMemo(
     () => endpoints.find((ep) => ep.path === path && ep.method === method),
     [path, method, endpoints],
   );
-
-  // Whether the bound endpoint is disabled
   const boundDisabled = boundEp !== undefined && !boundEp.enabled;
 
-  const options = useMemo(() => {
-    if (!inputValue || !inputValue.startsWith("/")) return [];
-    const q = inputValue.toLowerCase();
+  // Filter endpoints by methodFilter and searchKeyword
+  const candidates = useMemo(() => {
+    const q = inputValue.trim().toLowerCase();
+    const mf = methodFilter && methodFilter !== "ALL" ? methodFilter : "";
 
-    const methodFilter = method && method !== "ALL" ? method : "";
-
-    // Show all endpoints; disabled ones are grayed and unselectable
-    const candidates = endpoints.filter((ep) => {
-      if (methodFilter && ep.method !== methodFilter) return false;
+    let list = endpoints.filter((ep) => {
+      if (mf && ep.method !== mf) return false;
       return true;
     });
 
-    const scored = candidates
-      .map((ep) => {
-        const epPath = ep.path.toLowerCase();
-        let score = 0;
-        if (epPath === q) score = 100;
-        else if (epPath.startsWith(q)) score = 80;
-        else if (epPath.includes(q)) score = 50;
-        else return null;
-        return { ep, score };
-      })
-      .filter(Boolean)
-      .sort((a, b) => {
-        if (a!.score !== b!.score) return b!.score - a!.score;
-        return a!.ep.path.localeCompare(b!.ep.path) || a!.ep.method.localeCompare(b!.ep.method);
-      }) as { ep: Endpoint; score: number }[];
+    if (q) {
+      const scored = list
+        .map((ep) => {
+          const p = ep.path.toLowerCase();
+          let score = 0;
+          if (p === q) score = 100;
+          else if (p.startsWith(q)) score = 80;
+          else if (p.includes(q)) score = 50;
+          else if ((ep.summary ?? "").toLowerCase().includes(q)) score = 30;
+          else return null;
+          return { ep, score };
+        })
+        .filter(Boolean)
+        .sort((a, b) => {
+          if (a!.score !== b!.score) return b!.score - a!.score;
+          return a!.ep.path.localeCompare(b!.ep.path);
+        }) as { ep: Endpoint; score: number }[];
+      list = scored.map((s) => s.ep);
+    } else {
+      list.sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
+    }
 
-    return scored.map(({ ep }) => ({
-      value: ep.path,
-      label: epLabel(ep, !ep.enabled),
-      endpointId: ep.id,
-      method: ep.method,
-      disabled: !ep.enabled,
-    }));
-  }, [inputValue, endpoints, method]);
+    return list.slice(0, 20);
+  }, [endpoints, methodFilter, inputValue]);
 
-  const notFoundText =
-    endpoints.length === 0
-      ? "当前项目暂无接口资产，可先导入 OpenAPI，或手动输入路径"
-      : "无匹配接口，可手动输入路径";
+  // Close on click outside
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open]);
 
-  // Manual path hint (path doesn't match any endpoint OR matches but we haven't chosen)
-  const isManualPath =
-    path && path.startsWith("/") && !endpoints.some((ep) => ep.path === path);
+  const selectEndpoint = (ep: Endpoint) => {
+    setInputValue(ep.path);
+    setOpen(false);
+    setActiveIndex(-1);
+    onChange({ method: ep.method, path: ep.path, endpointId: ep.id });
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (!open) { setOpen(true); setActiveIndex(-1); return; }
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((i) => Math.min(i + 1, candidates.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((i) => Math.max(i - 1, -1));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (activeIndex >= 0 && activeIndex < candidates.length) {
+        selectEndpoint(candidates[activeIndex]);
+      } else {
+        setOpen(false);
+      }
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
+
+  const handleInputBlur = () => {
+    // Delay to allow click on dropdown item
+    setTimeout(() => {
+      if (!containerRef.current?.contains(document.activeElement)) {
+        setOpen(false);
+        if (inputValue && inputValue !== path) {
+          const ep = endpoints.find((e) => e.path === inputValue);
+          onChange({
+            method: method || "GET",
+            path: inputValue,
+            endpointId: ep ? ep.id : null,
+          });
+        }
+      }
+    }, 150);
+  };
+
+  const isManualPath = path && path.startsWith("/") && !endpoints.some((ep) => ep.path === path);
 
   return (
-    <div style={{ position: "relative" }}>
-      <AutoComplete
+    <div ref={containerRef} style={{ position: "relative" }}>
+      <Input
         size="small"
         value={inputValue}
         disabled={disabled}
         placeholder="输入 /api 搜索接口路径，或手动填写路径"
-        style={{ width: "100%" }}
-        options={options}
-        onChange={(v) => setInputValue(v)}
-        onSelect={(_, option) => {
-          const opt = option as { endpointId?: number; method?: string; value?: string; disabled?: boolean };
-          // Block selection of disabled endpoints
-          if (opt.disabled) return;
-          const epId = opt.endpointId ?? null;
-          const epMethod = opt.method || "GET";
-          const epPath = opt.value || "";
-          setInputValue(epPath);
-          onChange({ method: epMethod, path: epPath, endpointId: epId });
-        }}
-        onBlur={() => {
-          if (inputValue && inputValue !== path) {
-            const ep = endpoints.find((e) => e.path === inputValue);
-            onChange({
-              method: method || "GET",
-              path: inputValue,
-              endpointId: ep ? ep.id : null,
-            });
-          }
-        }}
-        notFoundContent={notFoundText}
-        filterOption={false}
+        onChange={(e) => setInputValue(e.target.value)}
+        onFocus={() => { setOpen(true); setActiveIndex(-1); }}
+        onClick={() => { setOpen(true); setActiveIndex(-1); }}
+        onKeyDown={handleKeyDown}
+        onBlur={handleInputBlur}
       />
 
-      {/* Warning when bound endpoint is disabled */}
+      {/* Dropdown panel */}
+      {open && (
+        <div
+          style={{
+            position: "absolute",
+            top: "100%",
+            left: 0,
+            right: 0,
+            zIndex: 1050,
+            marginTop: 4,
+            background: "#fff",
+            borderRadius: 12,
+            border: "1px solid #ded8fa",
+            boxShadow: "0 8px 24px rgba(126,108,211,0.16)",
+            maxHeight: 320,
+            overflow: "hidden",
+            display: "flex",
+            flexDirection: "column",
+          }}
+        >
+          {/* Method filter row */}
+          <div
+            style={{
+              display: "flex",
+              gap: 4,
+              padding: "8px 10px",
+              borderBottom: "1px solid #ebe7ff",
+              background: "#faf8ff",
+              flexWrap: "wrap",
+            }}
+          >
+            {METHOD_FILTERS.map((mf) => (
+              <Tag
+                key={mf.value}
+                style={{
+                  cursor: "pointer",
+                  background: methodFilter === mf.value ? "#6F5ED6" : "#F0EDFF",
+                  color: methodFilter === mf.value ? "#fff" : "#6D6780",
+                  border: methodFilter === mf.value ? "none" : "1px solid #ded8fa",
+                  fontWeight: methodFilter === mf.value ? 600 : 400,
+                  borderRadius: 6,
+                  padding: "1px 10px",
+                  fontSize: 11,
+                  lineHeight: "20px",
+                }}
+                onClick={(e) => { e.stopPropagation(); setMethodFilter(mf.value); }}
+              >
+                {mf.label}
+              </Tag>
+            ))}
+          </div>
+
+          {/* Endpoint list */}
+          <div style={{ overflow: "auto", flex: 1 }}>
+            {candidates.length === 0 ? (
+              <div style={{ padding: "24px 16px", textAlign: "center", color: "#9a94ad", fontSize: 12 }}>
+                {endpoints.length === 0
+                  ? "当前项目暂无接口资产，可先导入 OpenAPI，或手动输入路径"
+                  : "无匹配接口，可手动输入路径"}
+              </div>
+            ) : (
+              candidates.map((ep, idx) => {
+                const isActive = idx === activeIndex;
+                const isDisabledEp = !ep.enabled;
+                const isSelected = ep.path === path && ep.method === method;
+                return (
+                  <div
+                    key={ep.id}
+                    onMouseDown={(e) => {
+                      e.preventDefault(); // prevent input blur
+                      if (!isDisabledEp) selectEndpoint(ep);
+                    }}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: "8px 12px",
+                      cursor: isDisabledEp ? "not-allowed" : "pointer",
+                      background: isActive ? "#f5f2ff" : isSelected ? "#faf8ff" : "transparent",
+                      opacity: isDisabledEp ? 0.45 : 1,
+                      borderBottom: "1px solid #f5f2ff",
+                      transition: "background 0.15s",
+                    }}
+                  >
+                    {methodTag(ep.method)}
+                    <code style={{ fontSize: 13, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {ep.path}
+                    </code>
+                    {ep.summary && (
+                      <span style={{ fontSize: 11, color: "#9a94ad", flexShrink: 0, maxWidth: 160, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {ep.summary}
+                      </span>
+                    )}
+                    {isDisabledEp && (
+                      <Tag style={{ background: "#F3F3F6", color: "#777386", border: "1px solid #C8C5D4", borderRadius: 4, fontSize: 10, lineHeight: "16px", padding: "0 5px", flexShrink: 0 }}>
+                        已禁用
+                      </Tag>
+                    )}
+                    {isSelected && (
+                      <Tag style={{ background: "#EAF8F1", color: "#2F8F66", border: "none", borderRadius: 4, fontSize: 10, lineHeight: "16px", padding: "0 5px", flexShrink: 0 }}>
+                        当前
+                      </Tag>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Disabled endpoint warning */}
       {boundDisabled && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginTop: 8, borderRadius: 8 }}
+        <Alert type="warning" showIcon style={{ marginTop: 8, borderRadius: 8 }}
           message={
             <span style={{ fontSize: 12 }}>
               当前关联接口 <b>{boundEp.method} {boundEp.path}</b> 已禁用，不能审核或执行。请更换接口或启用该接口。
@@ -183,19 +284,9 @@ export function EndpointPathSelector({ projectId, method, path, onChange, disabl
         />
       )}
 
-      {/* Manual path hint — absolute so it doesn't break flex alignment */}
+      {/* Manual path hint */}
       {isManualPath && !boundDisabled && (
-        <div
-          style={{
-            position: "absolute",
-            top: "100%",
-            left: 0,
-            fontSize: 10,
-            color: "#9a94ad",
-            marginTop: 2,
-            whiteSpace: "nowrap",
-          }}
-        >
+        <div style={{ position: "absolute", top: "100%", left: 0, fontSize: 10, color: "#9a94ad", marginTop: 2, whiteSpace: "nowrap" }}>
           该路径未关联接口资产，不参与接口覆盖率统计
         </div>
       )}

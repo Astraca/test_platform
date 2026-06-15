@@ -32,7 +32,6 @@ import {
 const CASE_TYPES = ["api", "flow", "auth", "file_upload", "boundary", "negative", "performance_basic", "e2e"];
 const PRIORITIES = ["P0", "P1", "P2", "P3"];
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-const ALL_METHODS = [{ value: "ALL", label: "全部" }, ...METHODS.map((m) => ({ value: m, label: m }))];
 
 /** Priority recommendations by case type */
 const PRIORITY_RECOMMENDATIONS: Record<string, string> = {
@@ -219,7 +218,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved, className
       return {
         step_order: i + 1,
         name: s.name,
-        method: s.method === "ALL" ? "GET" : s.method,
+        method: s.method,
         path: s.path,
         headers: s.headers,
         query_params: s.query_params,
@@ -305,7 +304,7 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved, className
       test_case_id: testCase.id,
       step_order: 1,
       name: `步骤 1`,
-      method: "ALL",
+      method: "GET",
       path: "/",
       headers: {},
       query_params: {},
@@ -604,17 +603,15 @@ export function TestCaseEditDrawer({ testCase, open, onClose, onSaved, className
                 updateStep(idx, { method: v, path: "/" });
               }}
               style={{ width: 100 }}
-              options={ALL_METHODS.map((m) => ({
-                value: m.value,
-                label: m.value === "ALL"
-                  ? <span style={{ color: "#6D6780", fontWeight: 500, fontSize: 12 }}>全部</span>
-                  : methodCode(m.value),
+              options={METHODS.map((m) => ({
+                value: m,
+                label: methodCode(m),
               }))}
             />
             <div style={{ flex: 2, minWidth: 180 }}>
               <EndpointPathSelector
                 projectId={testCase.project_id}
-                method={step.method === "ALL" ? "" : step.method}
+                method={step.method}
                 path={step.path}
                 onChange={({ method: m, path: p }) => {
                   updateStep(idx, { method: m, path: p } as Partial<TestStep>);
