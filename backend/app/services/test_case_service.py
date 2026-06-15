@@ -190,9 +190,13 @@ def update_test_case(db: Session, test_case: TestCase, payload: TestCaseUpdate) 
     if test_case.status == "approved" and structural:
         test_case.status = "draft"
 
-    # Draft → pending_review when user fills in execution details
+    # Draft → pending_review only when the case is actually executable
     if test_case.status == "draft" and structural:
-        test_case.status = "pending_review"
+        try:
+            _validate_approvable(test_case)
+            test_case.status = "pending_review"
+        except ApprovePreconditionError:
+            pass  # Not enough content yet — stay draft
 
     db.commit()
     db.refresh(test_case)
