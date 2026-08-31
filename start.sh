@@ -23,6 +23,10 @@ FRONTEND_PORT="${FRONTEND_PORT:-5173}"
 # ── 清理函数 ───────────────────────────────────────────────────────────────
 
 cleanup() {
+    if [ "${CLEANUP_DONE:-0}" = "1" ]; then
+        return
+    fi
+    CLEANUP_DONE=1
     echo ""
     echo "[start.sh] 正在停止服务..."
     if [ -n "${BACKEND_PID:-}" ]; then
@@ -55,19 +59,36 @@ command -v node >/dev/null 2>&1 || { echo "[start.sh] 错误: 未找到 Node.js�
 
 # ── 释放已占用端口 ──────────────────────────────────────────────────────────
 
-_existing_backend=$(ss -tlnp "sport = :${BACKEND_PORT}" 2>/dev/null | grep -oP 'pid=\K\d+' | head -1 || true)
-if [ -n "${_existing_backend}" ]; then
-    echo "[start.sh] 端口 ${BACKEND_PORT} 被 pid ${_existing_backend} 占用，正在释放..."
-    kill "$_existing_backend" 2>/dev/null || true
-    sleep 1
-fi
+find_pid_on_port() {
+    # lsof is available on macOS and most Linux distributions. The ss fallback
+    # intentionally uses POSIX sed instead of GNU grep -P (BSD grep lacks -P).
+    local port="$1"
+    local pid=""
+    if command -v lsof >/dev/null 2>&1; then
+        pid="$(lsof -nP -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null | head -n 1 || true)"
+    elif command -v ss >/dev/null 2>&1; then
+        pid="$(ss -ltnp "sport = :${port}" 2>/dev/null \
+            | sed -n 's/.*pid=\([0-9][0-9]*\).*/\1/p' | head -n 1 || true)"
+    fi
+    printf '%s' "$pid"
+}
 
-_existing_frontend=$(ss -tlnp "sport = :${FRONTEND_PORT}" 2>/dev/null | grep -oP 'pid=\K\d+' | head -1 || true)
-if [ -n "${_existing_frontend}" ]; then
-    echo "[start.sh] 端口 ${FRONTEND_PORT} 被 pid ${_existing_frontend} 占用，正在释放..."
-    kill "$_existing_frontend" 2>/dev/null || true
-    sleep 1
+stop_process_on_port() {
+    local port="$1"
+    local pid
+    pid="$(find_pid_on_port "$port")"
+    if [ -n "$pid" ]; then
+        echo "[start.sh] 端口 ${port} 被 pid ${pid} 占用，正在释放..."
+        kill "$pid" 2>/dev/null || true
+        sleep 1
+    fi
+}
+
+if ! command -v lsof >/dev/null 2>&1 && ! command -v ss >/dev/null 2>&1; then
+    echo "[start.sh] 警告: 未找到 lsof 或 ss，跳过已占用端口检测。"
 fi
+stop_process_on_port "$BACKEND_PORT"
+stop_process_on_port "$FRONTEND_PORT"
 
 # ── 启动后端 ────────────────────────────────────────────────────────────────
 
@@ -80,7 +101,7 @@ BACKEND_PID=$!
 
 echo "[start.sh] 启动前端 (Vite) 于 http://localhost:${FRONTEND_PORT} ..."
 cd "$FRONTEND_DIR"
-npm run dev -- --port "$FRONTEND_PORT" &
+npm run dev -- --host 0.0.0.0 --port "$FRONTEND_PORT" &
 FRONTEND_PID=$!
 
 # ── 等待就绪 ────────────────────────────────────────────────────────────────
@@ -97,5 +118,17 @@ echo "╚═══════════════════════�
 echo ""
 echo "[start.sh] 按 Ctrl+C 停止所有服务。"
 
-# 等待任意子进程退出
-wait -n "$BACKEND_PID" "$FRONTEND_PID" 2>/dev/null || true
+# 等待任意子进程退出。macOS 自带 Bash 不支持 wait -n，因此使用轮询。
+while true; do
+    if ! kill -0 "$BACKEND_PID" 2>/dev/null; then
+        wait "$BACKEND_PID" 2>/dev/null || true
+        echo "[start.sh] 后端进程已退出。"
+        break
+    fi
+    if ! kill -0 "$FRONTEND_PID" 2>/dev/null; then
+        wait "$FRONTEND_PID" 2>/dev/null || true
+        echo "[start.sh] 前端进程已退出。"
+        break
+    fi
+    sleep 1
+done
