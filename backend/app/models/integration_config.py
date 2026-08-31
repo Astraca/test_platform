@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, Text
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -29,6 +29,9 @@ class IntegrationConfig(Base):
     source: Mapped[str] = mapped_column(String(30), nullable=False, default="manual")
     content_format: Mapped[str] = mapped_column(String(20), nullable=False, default="json")
     template_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    template_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    review_status: Mapped[str] = mapped_column(String(30), nullable=False, default="approved")
+    csv_columns: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
     content: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(

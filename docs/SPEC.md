@@ -289,11 +289,13 @@ project_type 不参与核心逻辑分支，只用于展示和测试包推荐。
 5. auth_type。
 6. auth_config_encrypted。
 7. request_timeout_seconds。
-8. is_default。
-9. created_at。
-10. updated_at。
+8. variables。
+9. is_default。
+10. created_at。
+11. updated_at。
 
-auth_config 必须脱敏展示。
+`variables` 仅保存非敏感环境变量；地址、认证和变量与批量模板分开。auth_config 必须脱敏展示，
+不配置客户端证书或 CA 文件。
 
 ## 5.3 ApiSpec
 
@@ -560,14 +562,20 @@ target_type 仅用于匹配建议，不得触发核心硬编码逻辑。
 6. source（template、manual、ai_generated）。
 7. content_format。
 8. template_path。
-9. content。
-10. description。
-11. created_at。
-12. updated_at。
+9. template_version。
+10. review_status。
+11. csv_columns。
+12. content。
+13. description。
+14. created_at。
+15. updated_at。
 
 `content` 只保存经过校验的 JSON 结构。敏感凭据不得写入配置正文，后续执行适配器应通过
 项目环境或密钥引用注入。模板导入仅允许读取集成副本目录中声明的 `.example` 文件和
 `examples/` 下的样例文件，并拒绝路径穿越。
+
+`review_status` 支持 `pending_review`、`approved` 和 `rejected`。AI 生成内容必须为
+`pending_review`；CSV 导出使用 `csv_columns` 的固定顺序，并编码为 UTF-8 with BOM。
 
 ## 5.14 QualityMetric
 
@@ -781,10 +789,15 @@ GET  /api/integrations/{integration_id}/templates
 POST /api/integrations/{integration_id}/validate
 GET  /api/projects/{project_id}/integration-configs
 POST /api/projects/{project_id}/integration-configs
+POST /api/projects/{project_id}/integration-configs/ai-generate
+PUT  /api/integration-configs/{config_id}
+DELETE /api/integration-configs/{config_id}
+GET  /api/integration-configs/{config_id}/export.csv
 ```
 
-当前 API 负责目录发现、模板读取、配置校验和项目配置持久化，不执行旧脚本。后续执行应由
-固定入口适配器提交到隔离 Worker，统一转换为 TestRun、TestResult 和 Artifact。
+当前 API 负责目录发现、模板读取、行级表格维护、UTF-8 CSV 导出、AI 草稿和项目配置持久化，
+不执行旧脚本。后续执行应由固定入口适配器提交到隔离 Worker，统一转换为 TestRun、TestResult
+和 Artifact。
 
 ## 7. 测试执行器规格
 

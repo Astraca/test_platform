@@ -22,6 +22,7 @@ class EnvironmentCreate(EnvironmentBase):
     """Payload for creating an environment."""
 
     auth_config: dict[str, str] = Field(default_factory=dict)
+    variables: dict[str, str] = Field(default_factory=dict)
 
 
 class EnvironmentUpdate(BaseModel):
@@ -31,6 +32,7 @@ class EnvironmentUpdate(BaseModel):
     base_url: str | None = Field(default=None, min_length=1, max_length=500)
     auth_type: AuthType | None = None
     auth_config: dict[str, str] | None = None
+    variables: dict[str, str] | None = None
     request_timeout_seconds: int | None = Field(default=None, ge=1, le=300)
     is_default: bool | None = None
 
@@ -43,5 +45,6 @@ class EnvironmentRead(EnvironmentBase):
     id: int
     project_id: int
     auth_config_masked: dict[str, str]
+    variables: dict[str, str]
     created_at: datetime
     updated_at: datetime

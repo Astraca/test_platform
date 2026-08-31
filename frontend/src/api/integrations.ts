@@ -4,7 +4,7 @@ import type {
   IntegrationConfigValidation,
   IntegrationTemplate,
 } from "../types/models";
-import { api } from "./client";
+import { API_BASE_URL, api } from "./client";
 
 export function listIntegrations() {
   return api.get<Integration[]>("/api/integrations");
@@ -31,7 +31,47 @@ export function listProjectIntegrationConfigs(projectId: number) {
 
 export function createProjectIntegrationConfig(
   projectId: number,
-  payload: Omit<IntegrationConfig, "id" | "project_id" | "created_at" | "updated_at">,
+  payload: Omit<
+    IntegrationConfig,
+    "id" | "project_id" | "created_at" | "updated_at" | "template_version" | "review_status"
+  >,
 ) {
   return api.post<IntegrationConfig>(`/api/projects/${projectId}/integration-configs`, payload);
+}
+
+export function updateProjectIntegrationConfig(
+  configId: number,
+  payload: Partial<Pick<IntegrationConfig, "name" | "content" | "csv_columns" | "description" | "review_status">>,
+) {
+  return api.put<IntegrationConfig>(`/api/integration-configs/${configId}`, payload);
+}
+
+export function deleteProjectIntegrationConfig(configId: number) {
+  return api.delete(`/api/integration-configs/${configId}`);
+}
+
+export function generateProjectIntegrationConfig(
+  projectId: number,
+  payload: {
+    integration_id: string;
+    action_id: string;
+    name: string;
+    prompt: string;
+    default_values: Record<string, unknown>;
+  },
+) {
+  return api.post<IntegrationConfig>(`/api/projects/${projectId}/integration-configs/ai-generate`, payload);
+}
+
+export async function downloadIntegrationConfigCsv(configId: number, filename: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/integration-configs/${configId}/export.csv`, {
+    headers: { Accept: "text/csv" },
+  });
+  if (!response.ok) throw new Error(`导出失败（${response.status}）`);
+  const blob = await response.blob();
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = `${filename || "template"}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
 }

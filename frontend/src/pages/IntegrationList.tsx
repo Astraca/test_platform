@@ -8,30 +8,72 @@ import {
   Drawer,
   Empty as AntEmpty,
   Input,
+  Modal,
+  Popconfirm,
   Row,
   Select,
   Space,
+  Table,
   Tag,
+  Tooltip,
   Typography,
   message,
 } from "antd";
-import { CheckCircleOutlined, CodeOutlined, PlayCircleOutlined, PlusOutlined } from "@ant-design/icons";
+import {
+  CheckCircleOutlined,
+  CodeOutlined,
+  CopyOutlined,
+  DeleteOutlined,
+  DownloadOutlined,
+  EditOutlined,
+  PlusOutlined,
+  RobotOutlined,
+  SaveOutlined,
+} from "@ant-design/icons";
 import {
   createProjectIntegrationConfig,
+  deleteProjectIntegrationConfig,
+  downloadIntegrationConfigCsv,
+  generateProjectIntegrationConfig,
   listIntegrationTemplates,
   listIntegrations,
   listProjectIntegrationConfigs,
+  updateProjectIntegrationConfig,
   validateIntegrationConfig,
 } from "../api/integrations";
-import type { Integration, IntegrationAction, IntegrationConfig, IntegrationTemplate } from "../types/models";
+import type {
+  Integration,
+  IntegrationAction,
+  IntegrationConfig,
+  IntegrationTemplate,
+} from "../types/models";
 import { ErrorBlock, Loading } from "../components";
 
 const { Text, Paragraph } = Typography;
+type TemplateRow = Record<string, string>;
 
 const kindLabel: Record<string, string> = {
   portal_api: "门户 API",
   portal_remote: "门户 + 远程节点",
 };
+
+function asRows(content: Record<string, unknown>): TemplateRow[] {
+  const rows = content.rows;
+  if (!Array.isArray(rows)) return [];
+  return rows
+    .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object" && !Array.isArray(row))
+    .map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) => [key, value == null ? "" : String(value)])));
+}
+
+function columnsFor(action: IntegrationAction | null, rows: TemplateRow[], savedColumns: string[] = []): string[] {
+  const declared = action?.fields.map((field) => field.name) ?? [];
+  const extras = rows.flatMap((row) => Object.keys(row));
+  return [...new Set([...savedColumns, ...declared, ...extras])];
+}
+
+function emptyRow(columns: string[]): TemplateRow {
+  return Object.fromEntries(columns.map((column) => [column, ""]));
+}
 
 export function IntegrationList() {
   const [items, setItems] = useState<Integration[]>([]);
@@ -39,43 +81,70 @@ export function IntegrationList() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<Integration | null>(null);
   const [action, setAction] = useState<IntegrationAction | null>(null);
-  const [rowsText, setRowsText] = useState("[{}]");
-  const [validation, setValidation] = useState<string | null>(null);
-  const [validating, setValidating] = useState(false);
+  const [editing, setEditing] = useState<IntegrationConfig | null>(null);
+  const [rows, setRows] = useState<TemplateRow[]>([]);
+  const [csvColumns, setCsvColumns] = useState<string[]>([]);
   const [templates, setTemplates] = useState<IntegrationTemplate[]>([]);
   const [templatePath, setTemplatePath] = useState<string | null>(null);
   const [configName, setConfigName] = useState("");
+  const [validation, setValidation] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [configs, setConfigs] = useState<IntegrationConfig[]>([]);
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiDefaults, setAiDefaults] = useState("{}");
   const { projectId: projectIdParam } = useParams<{ projectId: string }>();
   const projectId = projectIdParam ? Number(projectIdParam) : null;
 
-  const load = () => {
+  const loadCatalog = () => {
     setLoading(true);
     listIntegrations()
       .then((data) => { setItems(data); setError(null); })
       .catch((e: Error) => setError(e.message))
       .finally(() => setLoading(false));
   };
-
-  useEffect(load, []);
-
-  useEffect(() => {
+  const loadConfigs = () => {
     if (projectId === null || !Number.isInteger(projectId)) return;
     listProjectIntegrationConfigs(projectId).then(setConfigs).catch(() => setConfigs([]));
-  }, [projectId]);
+  };
 
+  useEffect(loadCatalog, []);
+  useEffect(loadConfigs, [projectId]);
+
+  const tableColumns = useMemo(() => columnsFor(action, rows, csvColumns), [action, rows, csvColumns]);
   const actionOptions = useMemo(
     () => selected?.actions.map((item) => ({ label: item.name, value: item.id })) ?? [],
     [selected],
   );
+  const fieldLabels = useMemo(
+    () => new Map(action?.fields.map((field) => [field.name, `${field.label}${field.required ? " *" : ""}`]) ?? []),
+    [action],
+  );
 
   const openDraft = (integration: Integration) => {
+    const firstAction = integration.actions[0] ?? null;
     setSelected(integration);
-    setAction(integration.actions[0] ?? null);
-    setRowsText("[{}]");
-    setConfigName(`${integration.name} 配置`);
+    setAction(firstAction);
+    setEditing(null);
+    setRows([]);
+    setCsvColumns(firstAction?.fields.map((field) => field.name) ?? []);
+    setConfigName(`${integration.name} 模板`);
     setTemplatePath(null);
+    setValidation(null);
+    listIntegrationTemplates(integration.id).then(setTemplates).catch(() => setTemplates([]));
+  };
+
+  const openExisting = (config: IntegrationConfig) => {
+    const integration = items.find((item) => item.id === config.integration_id);
+    if (!integration) return;
+    const nextAction = integration.actions.find((item) => item.id === config.action_id) ?? null;
+    setSelected(integration);
+    setAction(nextAction);
+    setEditing(config);
+    setRows(asRows(config.content));
+    setCsvColumns(config.csv_columns);
+    setConfigName(config.name);
+    setTemplatePath(config.template_path);
     setValidation(null);
     listIntegrationTemplates(integration.id).then(setTemplates).catch(() => setTemplates([]));
   };
@@ -83,65 +152,65 @@ export function IntegrationList() {
   const loadTemplate = (path: string) => {
     const template = templates.find((item) => item.path === path);
     if (!template) return;
+    const templateRows = asRows(template.content);
     setTemplatePath(path);
-    setRowsText(JSON.stringify(template.content, null, 2));
+    setRows(templateRows);
+    setCsvColumns(columnsFor(action, templateRows));
     setValidation(null);
   };
 
+  const updateCell = (index: number, column: string, value: string) => {
+    setRows((current) => current.map((row, rowIndex) => rowIndex === index ? { ...row, [column]: value } : row));
+  };
+  const addRow = () => setRows((current) => [...current, emptyRow(tableColumns)]);
+  const duplicateRow = (index: number) => setRows((current) => {
+    const next = [...current];
+    next.splice(index + 1, 0, { ...current[index] });
+    return next;
+  });
+  const removeRow = (index: number) => setRows((current) => current.filter((_, rowIndex) => rowIndex !== index));
+
   const handleValidate = async () => {
     if (!selected || !action) return;
-    let rows: Record<string, unknown>[];
-    try {
-      const parsed: unknown = JSON.parse(rowsText);
-      if (!Array.isArray(parsed) || parsed.some((row) => !row || typeof row !== "object" || Array.isArray(row))) {
-        throw new Error("配置必须是对象数组");
-      }
-      rows = parsed as Record<string, unknown>[];
-    } catch (e) {
-      setValidation(`JSON 格式错误：${(e as Error).message}`);
-      return;
-    }
-
-    setValidating(true);
     try {
       const result = await validateIntegrationConfig(selected.id, action.id, rows);
       setValidation(result.valid ? `校验通过，共 ${result.row_count} 行` : result.errors.join("；"));
-      if (result.valid) message.success("配置草稿校验通过");
+      if (result.valid) message.success("表格校验通过");
     } catch (e) {
       setValidation(`校验失败：${(e as Error).message}`);
-    } finally {
-      setValidating(false);
     }
   };
 
   const handleSave = async () => {
     if (!projectId || !selected || !action || !configName.trim()) {
-      message.warning("请填写配置名称并在项目内保存");
+      message.warning("请在项目内填写模板名称后保存");
       return;
     }
-    let content: Record<string, unknown>;
-    try {
-      const parsed: unknown = JSON.parse(rowsText);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("配置必须是 JSON 对象");
-      content = parsed as Record<string, unknown>;
-    } catch (e) {
-      message.error(`保存失败：${(e as Error).message}`);
-      return;
-    }
+    const content = { rows };
     setSaving(true);
     try {
-      const saved = await createProjectIntegrationConfig(projectId, {
-        integration_id: selected.id,
-        action_id: action.id,
-        name: configName.trim(),
-        source: templatePath ? "template" : "manual",
-        content_format: templatePath ? (templates.find((item) => item.path === templatePath)?.content_format ?? "json") : "json",
-        template_path: templatePath,
-        content,
-        description: null,
-      });
-      setConfigs((current) => [saved, ...current]);
-      message.success("配置已保存到当前项目");
+      if (editing) {
+        await updateProjectIntegrationConfig(editing.id, {
+          name: configName.trim(), content, csv_columns: tableColumns,
+          review_status: editing.review_status,
+        });
+        message.success("模板已更新");
+      } else {
+        await createProjectIntegrationConfig(projectId, {
+          integration_id: selected.id,
+          action_id: action.id,
+          name: configName.trim(),
+          source: "manual",
+          content_format: "csv",
+          template_path: templatePath,
+          content,
+          csv_columns: tableColumns,
+          description: null,
+        });
+        message.success("模板已保存");
+      }
+      loadConfigs();
+      setSelected(null);
     } catch (e) {
       message.error(`保存失败：${(e as Error).message}`);
     } finally {
@@ -149,7 +218,49 @@ export function IntegrationList() {
     }
   };
 
-  if (error) return <ErrorBlock message={error} onRetry={load} />;
+  const approveTemplate = async () => {
+    if (!editing) return;
+    try {
+      await updateProjectIntegrationConfig(editing.id, {
+        content: { rows }, csv_columns: tableColumns, review_status: "approved",
+      });
+      message.success("模板已审核通过");
+      loadConfigs();
+      setSelected(null);
+    } catch (e) {
+      message.error(`无法审核：${(e as Error).message}`);
+    }
+  };
+
+  const createAiDraft = async () => {
+    if (!projectId || !selected || !action) return;
+    let defaultValues: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(aiDefaults);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("默认值必须是对象");
+      defaultValues = parsed as Record<string, unknown>;
+    } catch (e) {
+      message.error(`默认值格式错误：${(e as Error).message}`);
+      return;
+    }
+    try {
+      const draft = await generateProjectIntegrationConfig(projectId, {
+        integration_id: selected.id, action_id: action.id,
+        name: configName.trim() || `${selected.name} AI 模板`,
+        prompt: aiPrompt, default_values: defaultValues,
+      });
+      setAiOpen(false);
+      setAiPrompt("");
+      setAiDefaults("{}");
+      message.success("AI 草稿已生成，等待审核");
+      loadConfigs();
+      openExisting(draft);
+    } catch (e) {
+      message.error(`生成失败：${(e as Error).message}`);
+    }
+  };
+
+  if (error) return <ErrorBlock message={error} onRetry={loadCatalog} />;
   if (loading) return <Loading />;
 
   return (
@@ -157,18 +268,12 @@ export function IntegrationList() {
       <div className="page-heading-row">
         <div>
           <h1 className="page-title">自动化集成</h1>
-          <p className="page-subtitle">统一管理既有自动化脚本。项目内可保存配置，原项目代码保持独立。</p>
+          <p className="page-subtitle">将既有脚本的输入数据维护为可审核的项目模板。</p>
         </div>
-        <Tag color="green" icon={<CheckCircleOutlined />}>已纳入 3 个集成</Tag>
+        <Tag color="green" icon={<CheckCircleOutlined />}>已纳入 {items.length} 个集成</Tag>
       </div>
 
-      <Alert
-        showIcon
-        type="info"
-        message="安全边界"
-        description="当前页面只校验手动或 AI 生成的配置，不执行远程操作，也不会读取旧项目中的凭据、日志和运行产物。"
-        style={{ marginBottom: 18 }}
-      />
+      <Alert showIcon type="info" message="模板与凭据分离" description="批量模板仅保存业务数据和密钥引用；Base URL、密码和超时属于测试环境配置。当前页面不会执行门户操作。" style={{ marginBottom: 18 }} />
 
       {items.length === 0 ? <AntEmpty description="暂无集成项目" /> : (
         <Row gutter={[16, 16]}>
@@ -178,18 +283,12 @@ export function IntegrationList() {
                 <div className="integration-card-head">
                   <div>
                     <Text strong className="integration-card-title">{integration.name}</Text>
-                    <div className="integration-card-meta">
-                      <Tag>{kindLabel[integration.kind] ?? integration.kind}</Tag>
-                      <Tag>v{integration.version}</Tag>
-                    </div>
+                    <div className="integration-card-meta"><Tag>{kindLabel[integration.kind] ?? integration.kind}</Tag><Tag>v{integration.version}</Tag></div>
                   </div>
                   <CodeOutlined className="integration-card-icon" />
                 </div>
                 <Paragraph ellipsis={{ rows: 2 }} className="integration-card-description">{integration.description}</Paragraph>
-                <div className="integration-card-footer">
-                  <Text type="secondary">{integration.actions.length} 个动作</Text>
-                  <Button type="primary" icon={<PlusOutlined />} onClick={() => openDraft(integration)}>配置草稿</Button>
-                </div>
+                <div className="integration-card-footer"><Text type="secondary">{integration.actions.length} 个动作</Text><Button type="primary" icon={<PlusOutlined />} onClick={() => openDraft(integration)}>新建模板</Button></div>
               </Card>
             </Col>
           ))}
@@ -197,89 +296,55 @@ export function IntegrationList() {
       )}
 
       {projectId !== null && (
-        <Card title="当前项目已保存配置" style={{ marginTop: 20 }}>
-          {configs.length === 0 ? <AntEmpty image={AntEmpty.PRESENTED_IMAGE_SIMPLE} description="暂无已保存配置" /> : (
-            <Space direction="vertical" style={{ width: "100%" }}>
-              {configs.map((config) => (
-                <div key={config.id} style={{ display: "flex", justifyContent: "space-between" }}>
-                  <Text strong>{config.name}</Text>
-                  <Text type="secondary">{config.integration_id} / {config.action_id} · {config.source}</Text>
-                </div>
-              ))}
-            </Space>
-          )}
+        <Card title="项目批量模板" style={{ marginTop: 20 }}>
+          <Table<IntegrationConfig>
+            dataSource={configs} rowKey="id" size="middle"
+            locale={{ emptyText: "暂无已保存模板" }}
+            pagination={{ pageSize: 8, showSizeChanger: false }}
+            columns={[
+              { title: "名称", dataIndex: "name", render: (value: string, record) => <Button type="link" style={{ padding: 0 }} onClick={() => openExisting(record)}>{value}</Button> },
+              { title: "来源", dataIndex: "source", width: 110, render: (value: string) => <Tag color={value === "ai_generated" ? "purple" : "blue"}>{value === "ai_generated" ? "AI 草稿" : "手工"}</Tag> },
+              { title: "状态", dataIndex: "review_status", width: 120, render: (value: string) => <Tag color={value === "approved" ? "green" : value === "rejected" ? "red" : "gold"}>{value === "approved" ? "已审核" : value === "rejected" ? "已拒绝" : "待审核"}</Tag> },
+              { title: "版本", dataIndex: "template_version", width: 80, render: (value: number) => `v${value}` },
+              { title: "行数", width: 80, render: (_, record) => asRows(record.content).length },
+              { title: "操作", width: 150, render: (_, record) => <Space size="small"><Tooltip title="编辑"><Button icon={<EditOutlined />} size="small" onClick={() => openExisting(record)} /></Tooltip><Tooltip title="导出 CSV"><Button icon={<DownloadOutlined />} size="small" onClick={() => downloadIntegrationConfigCsv(record.id, record.name).catch((e: Error) => message.error(e.message))} /></Tooltip><Popconfirm title="删除此模板？" onConfirm={() => deleteProjectIntegrationConfig(record.id).then(loadConfigs).catch((e: Error) => message.error(e.message))}><Tooltip title="删除"><Button danger icon={<DeleteOutlined />} size="small" /></Tooltip></Popconfirm></Space> },
+            ]}
+          />
         </Card>
       )}
 
-      <Drawer
-        title={selected ? `${selected.name} · 配置草稿` : "配置草稿"}
-        open={selected !== null}
-        onClose={() => setSelected(null)}
-        width="min(560px, 100vw)"
-        destroyOnClose
-      >
+      <Drawer title={editing ? `编辑模板 · v${editing.template_version}` : "新建批量模板"} open={selected !== null} onClose={() => setSelected(null)} width="min(1180px, 100vw)" destroyOnClose>
         {selected && (
-          <Space direction="vertical" size={18} style={{ width: "100%" }}>
-            <div>
-              <Text type="secondary">旧项目目录</Text>
-              <div className="integration-path">{selected.source_path}</div>
-            </div>
-            <div>
-              <Text strong>选择动作</Text>
-              <Select
-                value={action?.id}
-                options={actionOptions}
-                style={{ width: "100%", marginTop: 8 }}
-                onChange={(value) => setAction(selected.actions.find((item) => item.id === value) ?? null)}
-              />
-            </div>
-            <div>
-              <Text strong>配置名称</Text>
-              <Input value={configName} onChange={(event) => setConfigName(event.target.value)} style={{ marginTop: 8 }} />
-            </div>
-            {templates.length > 0 && (
-              <div>
-                <Text strong>导入本地模板</Text>
-                <Select
-                  allowClear
-                  placeholder="选择集成目录中的安全示例模板"
-                  value={templatePath ?? undefined}
-                  options={templates.map((item) => ({ label: `${item.name} (${item.content_format})`, value: item.path }))}
-                  onChange={(value) => value ? loadTemplate(value) : setTemplatePath(null)}
-                  style={{ width: "100%", marginTop: 8 }}
-                />
-              </div>
-            )}
-            {action && (
-              <div className="integration-fields">
-                <Text strong>输入字段</Text>
-                <div className="integration-field-list">
-                  {action.fields.length === 0 ? <Text type="secondary">该动作使用完整配置字段，暂未展开表单。</Text> : action.fields.map((field) => (
-                    <Tag key={field.name} color={field.required ? "purple" : "default"}>
-                      {field.label}{field.required ? " · 必填" : ""}
-                    </Tag>
-                  ))}
-                </div>
-                <Text type="secondary">可先使用 JSON 数组编辑器，后续会根据字段 Schema 自动生成表单。</Text>
-                <Input.TextArea
-                  value={rowsText}
-                  onChange={(event) => setRowsText(event.target.value)}
-                  autoSize={{ minRows: 8, maxRows: 18 }}
-                  spellCheck={false}
-                  style={{ marginTop: 8, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }}
-                />
-              </div>
-            )}
-            <Button type="primary" icon={<PlayCircleOutlined />} loading={validating} onClick={handleValidate}>
-              校验配置
-            </Button>
-            {projectId !== null && (
-              <Button icon={<PlusOutlined />} loading={saving} onClick={handleSave}>保存到当前项目</Button>
-            )}
+          <Space direction="vertical" size={16} style={{ width: "100%" }}>
+            <Space wrap style={{ width: "100%" }}>
+              <Select value={action?.id} options={actionOptions} style={{ minWidth: 160 }} onChange={(value) => { const next = selected.actions.find((item) => item.id === value) ?? null; setAction(next); setCsvColumns(columnsFor(next, rows, csvColumns)); }} />
+              <Input value={configName} onChange={(event) => setConfigName(event.target.value)} placeholder="模板名称" style={{ width: 240 }} />
+              {templates.length > 0 && !editing && <Select allowClear value={templatePath ?? undefined} placeholder="导入示例" options={templates.map((item) => ({ label: item.name, value: item.path }))} onChange={(value) => value ? loadTemplate(value) : setTemplatePath(null)} style={{ minWidth: 160 }} />}
+              <Button icon={<RobotOutlined />} disabled={!projectId || !action} onClick={() => setAiOpen(true)}>AI 生成草稿</Button>
+              <Button icon={<PlusOutlined />} onClick={addRow}>添加行</Button>
+              <Button onClick={handleValidate}>校验</Button>
+              <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={handleSave}>保存</Button>
+              {editing?.review_status === "pending_review" && <Button type="primary" ghost onClick={approveTemplate}>审核通过</Button>}
+            </Space>
             {validation && <Alert type={validation.startsWith("校验通过") ? "success" : "warning"} message={validation} showIcon />}
+            <Table<TemplateRow>
+              dataSource={rows} rowKey={(_, index) => String(index)} size="small" scroll={{ x: "max-content" }} pagination={false}
+              locale={{ emptyText: "暂无行，可添加或导入示例模板" }}
+              columns={[
+                ...tableColumns.map((column) => ({ title: fieldLabels.get(column) ?? column, dataIndex: column, width: 180, render: (value: string, _row: TemplateRow, index: number) => <Input value={value ?? ""} onChange={(event) => updateCell(index, column, event.target.value)} /> })),
+                { title: "操作", width: 90, fixed: "right" as const, render: (_: unknown, _row: TemplateRow, index: number) => <Space size={2}><Tooltip title="复制行"><Button icon={<CopyOutlined />} size="small" onClick={() => duplicateRow(index)} /></Tooltip><Tooltip title="删除行"><Button danger icon={<DeleteOutlined />} size="small" onClick={() => removeRow(index)} /></Tooltip></Space> },
+              ]}
+            />
           </Space>
         )}
       </Drawer>
+
+      <Modal title="AI 生成批量草稿" open={aiOpen} onCancel={() => setAiOpen(false)} onOk={createAiDraft} okText="生成草稿" destroyOnClose>
+        <Space direction="vertical" style={{ width: "100%" }}>
+          <Input value={aiPrompt} onChange={(event) => setAiPrompt(event.target.value)} placeholder="例如：生成 qa1 到 qa20 的测试账号" />
+          <Input.TextArea value={aiDefaults} onChange={(event) => setAiDefaults(event.target.value)} autoSize={{ minRows: 4, maxRows: 8 }} spellCheck={false} placeholder='其他列默认值，例如 {"所属部门ID":"1","用户密码":"secret://initial-password"}' />
+        </Space>
+      </Modal>
     </div>
   );
 }

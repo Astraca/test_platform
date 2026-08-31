@@ -144,3 +144,62 @@ def test_project_config_rejects_plaintext_secret(client: TestClient) -> None:
 
     assert response.status_code == 400
     assert "敏感字段" in response.json()["detail"]
+
+
+def test_project_template_can_update_and_export_utf8_csv(client: TestClient) -> None:
+    project = client.post("/api/projects", json={"name": "CSV Project"}).json()
+    created = client.post(
+        f"/api/projects/{project['id']}/integration-configs",
+        json={
+            "integration_id": "session_scripts",
+            "action_id": "preflight",
+            "name": "会话冒烟",
+            "content_format": "csv",
+            "content": {"rows": [{"appId": "demo", "appName": "Demo"}]},
+        },
+    )
+    assert created.status_code == 201
+    config = created.json()
+    assert config["template_version"] == 1
+    assert config["review_status"] == "approved"
+
+    updated = client.put(
+        f"/api/integration-configs/{config['id']}",
+        json={
+            "content": {"rows": [{"appId": "demo", "appName": "Demo 2"}]},
+            "csv_columns": ["appName", "appId"],
+        },
+    )
+    assert updated.status_code == 200
+    assert updated.json()["template_version"] == 2
+
+    exported = client.get(f"/api/integration-configs/{config['id']}/export.csv")
+    assert exported.status_code == 200
+    assert exported.content.startswith("\ufeff".encode())
+    assert exported.content.decode("utf-8-sig").splitlines() == ["appName,appId", "Demo 2,demo"]
+
+
+def test_ai_generated_template_stays_pending_review(client: TestClient) -> None:
+    project = client.post("/api/projects", json={"name": "AI Template Project"}).json()
+    response = client.post(
+        f"/api/projects/{project['id']}/integration-configs/ai-generate",
+        json={
+            "integration_id": "usermanager",
+            "action_id": "validate",
+            "name": "QA 用户草稿",
+            "prompt": "生成 qa1 到 qa20 的用户",
+            "default_values": {
+                "用户中文名": "QA 用户",
+                "所属部门ID": "1",
+                "用户密码": "secret://qa-initial-password",
+            },
+        },
+    )
+    assert response.status_code == 201
+    draft = response.json()
+    assert draft["source"] == "ai_generated"
+    assert draft["review_status"] == "pending_review"
+    rows = draft["content"]["rows"]
+    assert len(rows) == 20
+    assert rows[0]["登录账号"] == "qa1"
+    assert rows[-1]["登录账号"] == "qa20"

@@ -97,6 +97,45 @@ security    安全相关变更
 
 ## 4. 任务记录
 
+### 2026-08-31：实现版本化批量模板、CSV 导出和环境变量配置
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 完善项目环境配置与自动化集成批量模板工作流 |
+| 状态 | DONE |
+| 变更类型 | feature / security / test / docs |
+| 相关模块 | Environment / IntegrationConfig / AI / frontend integrations |
+| 完成人 | Codex |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. Environment 新增非敏感 `variables`，页面可维护 Base URL、认证方式和环境变量；未增加证书或 CA 配置。
+2. IntegrationConfig 新增 `template_version`、`review_status`、`csv_columns`，支持更新、删除和固定列顺序的 CSV 导出。
+3. CSV 以 UTF-8 with BOM 输出；模板正文继续拒绝密码、Token、Cookie 等明文敏感值。
+4. 项目内“自动化集成”改为表格编辑器，支持新增、编辑、删除、复制行、校验、审核和下载 CSV。
+5. 新增受控 AI 批量草稿：仅接受显式编号范围，生成 `pending_review` 模板和 AiRecord，不执行旧脚本或门户操作。
+6. 增加 Alembic `0008` 迁移；本地既有 SQLite 数据库已确认与 `0007` 结构一致后完成基线标记和升级。
+
+#### 验证结果
+
+```bash
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run ruff check .
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run pytest
+npm run lint
+npm run build
+```
+
+结果：Ruff 通过；pytest `198 passed`；前端 lint 无错误（1 条既有 Hook warning）；生产构建通过。
+浏览器已实际打开 `http://localhost:5173/projects/1/integrations`，确认项目模板列表、表格编辑器和
+添加行交互可加载；未保存任何临时模板，未访问或修改外部门户。
+
+#### 遗留问题
+
+1. 当前密钥值仍需要后续接入专用 secret provider；现阶段模板只接受密钥引用，不能保存明文凭据。
+2. CSV 导入、列映射与版本差异审核尚未实现。
+3. 固定入口 Worker 和 Browser/Portal Worker 尚未接入 TestRun。
+
 ### 2026-08-31：完成门户可视化测试只读分析
 
 | 字段 | 内容 |

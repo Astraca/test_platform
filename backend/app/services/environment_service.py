@@ -22,6 +22,7 @@ def create_environment(db: Session, project_id: int, payload: EnvironmentCreate)
         auth_type=payload.auth_type,
         auth_config_encrypted=mask_mapping(payload.auth_config),
         request_timeout_seconds=payload.request_timeout_seconds,
+        variables=payload.variables,
         is_default=is_default,
     )
     db.add(environment)
@@ -119,6 +120,7 @@ def to_environment_read(environment: Environment) -> EnvironmentRead:
         request_timeout_seconds=environment.request_timeout_seconds,
         is_default=environment.is_default,
         auth_config_masked=mask_mapping(environment.auth_config_encrypted),
+        variables=environment.variables,
         created_at=environment.created_at,
         updated_at=environment.updated_at,
     )

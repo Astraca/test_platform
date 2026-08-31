@@ -22,6 +22,7 @@ export interface Environment {
   auth_type: "none" | "bearer_token" | "api_key_header" | "cookie" | "basic_auth";
   auth_config_masked: Record<string, string>;
   request_timeout_seconds: number;
+  variables: Record<string, string>;
   is_default: boolean;
   created_at: string;
   updated_at: string;
@@ -360,6 +361,9 @@ export interface IntegrationConfig {
   source: "template" | "manual" | "ai_generated";
   content_format: string;
   template_path: string | null;
+  template_version: number;
+  review_status: "pending_review" | "approved" | "rejected";
+  csv_columns: string[];
   content: Record<string, unknown>;
   description: string | null;
   created_at: string;

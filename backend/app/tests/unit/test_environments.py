@@ -21,6 +21,7 @@ def test_environment_crud_and_default_switch(client: TestClient, db_session: Ses
             "auth_type": "bearer_token",
             "auth_config": {"Authorization": "Bearer abcdefghijklmnop"},
             "request_timeout_seconds": 15,
+            "variables": {"tenant": "test", "api_version": "v1"},
         },
     )
     assert first_response.status_code == 201
@@ -30,6 +31,7 @@ def test_environment_crud_and_default_switch(client: TestClient, db_session: Ses
     stored_environment = db_session.get(Environment, first_environment["id"])
     assert stored_environment is not None
     assert stored_environment.auth_config_encrypted["Authorization"] == "Bear****mnop"
+    assert first_environment["variables"] == {"tenant": "test", "api_version": "v1"}
 
     second_response = client.post(
         f"/api/projects/{project_id}/environments",

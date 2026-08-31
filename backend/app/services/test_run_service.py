@@ -64,10 +64,10 @@ async def execute_test_run(
     db.commit()
 
     # Build variable context
-    env_vars: dict[str, Any] = {}
-    # Environment base_url can be used as a variable
-    if environment:
-        env_vars["base_url"] = environment.base_url
+    env_vars: dict[str, Any] = dict(environment.variables or {})
+    # The environment address is always available, while run and suite values
+    # retain their higher-priority override semantics in VariableContext.
+    env_vars["base_url"] = environment.base_url
 
     suite_vars = dict(suite.suite_variables) if suite else {}
 

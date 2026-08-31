@@ -18,10 +18,11 @@ interface EnvForm {
   username: string;
   password: string;
   cookie: string;
+  variables_text: string;
 }
 
 const emptyAuth = { token: "", api_key: "", username: "", password: "", cookie: "" };
-const emptyForm: EnvForm = { name: "", base_url: "", auth_type: "none", ...emptyAuth };
+const emptyForm: EnvForm = { name: "", base_url: "", auth_type: "none", variables_text: "{}", ...emptyAuth };
 
 function buildAuthConfig(f: EnvForm): Record<string, string> {
   switch (f.auth_type) {
@@ -41,6 +42,17 @@ function validateAuth(f: EnvForm): boolean {
     if (f.password.trim().length < 4) { message.warning("密码长度不足"); return false; }
   }
   return true;
+}
+
+function parseVariables(text: string): Record<string, string> | null {
+  try {
+    const parsed: unknown = JSON.parse(text || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("必须是对象");
+    return Object.fromEntries(Object.entries(parsed).map(([key, value]) => [key, String(value)]));
+  } catch (error) {
+    message.warning(`环境变量格式错误：${error instanceof Error ? error.message : "必须是 JSON 对象"}`);
+    return null;
+  }
 }
 
 function AuthFields({ form, onChange }: { form: EnvForm; onChange: (f: EnvForm) => void }) {
@@ -112,9 +124,12 @@ export function EnvironmentList() {
     if (!form.name.trim()) { message.warning("请输入环境名称"); return; }
     if (!form.base_url.trim()) { message.warning("请输入 Base URL"); return; }
     if (!validateAuth(form)) return;
+    const variables = parseVariables(form.variables_text);
+    if (variables === null) return;
     await createEnvironment(pid, {
       name: form.name.trim(), base_url: form.base_url.trim(),
       auth_type: form.auth_type, auth_config: buildAuthConfig(form),
+      variables,
       is_default: isDefault,
     });
     setForm({ ...emptyForm }); setIsDefault(false);
@@ -132,6 +147,7 @@ export function EnvironmentList() {
     setEditing(env);
     setEditForm({
       name: env.name, base_url: env.base_url, auth_type: env.auth_type as AuthType,
+      variables_text: JSON.stringify(env.variables ?? {}, null, 2),
       ...emptyAuth,
     });
     setEditOpen(true);
@@ -148,9 +164,12 @@ export function EnvironmentList() {
     if (!editForm.name.trim()) { message.warning("名称不能为空"); return; }
     if (!editForm.base_url.trim()) { message.warning("Base URL 不能为空"); return; }
     if (!validateAuth(editForm)) return;
+    const variables = parseVariables(editForm.variables_text);
+    if (variables === null) return;
     await updateEnvironment(editing.id, {
       name: editForm.name.trim(), base_url: editForm.base_url.trim(),
       auth_type: editForm.auth_type, auth_config: buildAuthConfig(editForm),
+      variables,
     });
     message.success("环境已更新");
     setConfirmOpen(false); setEditing(null);
@@ -174,7 +193,7 @@ export function EnvironmentList() {
     <div>
       <div style={{ marginBottom: 24 }}>
         <h1 className="page-title">测试环境</h1>
-        <p className="page-subtitle">配置被测系统的基础地址和认证方式。认证凭据加密存储，列表展示为脱敏值，鼠标悬停可查看完整内容。</p>
+        <p className="page-subtitle">配置 Base URL、认证、超时和环境变量。批量模板不保存密码或地址，凭据在列表中始终脱敏。</p>
       </div>
 
       <div className="soft-toolbar" style={{ marginBottom: 20 }}>
@@ -192,6 +211,8 @@ export function EnvironmentList() {
               { value: "cookie", label: "Cookie" },
             ]} />
           <AuthFields form={form} onChange={setForm} />
+          <Input allowClear placeholder='环境变量 JSON，例如 {"tenant":"test"}' value={form.variables_text}
+            onChange={(e) => setForm({ ...form, variables_text: e.target.value })} style={{ width: 260 }} />
           <Space>
             <Switch checked={isDefault} onChange={setIsDefault} />
             <span style={{ fontSize: 13, color: "#6D6780" }}>设为默认</span>
@@ -215,6 +236,9 @@ export function EnvironmentList() {
               { value: "cookie", label: "Cookie" },
             ]} />
           <Space wrap><AuthFields form={editForm} onChange={setEditForm} /></Space>
+          <Input.TextArea value={editForm.variables_text}
+            onChange={(e) => setEditForm({ ...editForm, variables_text: e.target.value })}
+            autoSize={{ minRows: 3, maxRows: 6 }} placeholder='环境变量 JSON，例如 {"tenant":"test"}' />
         </Space>
       </Modal>
 
@@ -241,6 +265,7 @@ export function EnvironmentList() {
               { title: "认证", dataIndex: "auth_type", width: 110, sorter: (a: Environment, b: Environment) => a.auth_type.localeCompare(b.auth_type),
                 render: (v: string) => authTypeLabel(v) },
               { title: "凭据", width: 180, render: (_, r) => <MaskedAuthCell env={r} /> },
+              { title: "变量", width: 100, render: (_, r) => Object.keys(r.variables ?? {}).length || "—" },
               { title: "创建时间", dataIndex: "created_at", width: 160, sorter: (a: Environment, b: Environment) => a.created_at.localeCompare(b.created_at),
                 render: (v: string) => <code style={{ fontSize: 12 }}>{formatDateTime(v)}</code> },
               { title: "默认", width: 80, render: (_, r) => (

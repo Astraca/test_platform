@@ -32,6 +32,7 @@ class Environment(Base):
         JSON, nullable=False, default=dict
     )
     request_timeout_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=30)
+    variables: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False, default=dict)
     is_default: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, nullable=False

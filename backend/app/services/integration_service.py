@@ -5,6 +5,7 @@ from __future__ import annotations
 import configparser
 import csv
 import io
+import re
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.integrations.registry import get_action, get_integration, list_integrations
+from app.models.ai_record import AiRecord
 from app.models.integration_config import IntegrationConfig
 from app.schemas.integration import (
     IntegrationConfigValidateResponse,
@@ -19,10 +21,17 @@ from app.schemas.integration import (
 )
 from app.schemas.integration_config import (
     IntegrationConfigCreate,
+    IntegrationConfigUpdate,
+    IntegrationTemplateGenerateRequest,
     IntegrationTemplateRead,
 )
 
 _SENSITIVE_KEY_MARKERS = ("password", "token", "secret", "api_key", "cookie")
+_IDENTIFIER_RANGE = re.compile(
+    r"(?P<start_prefix>[A-Za-z][A-Za-z0-9_-]*?)(?P<start>\d+)\s*(?:到|至|[-~])\s*"
+    r"(?P<end_prefix>[A-Za-z][A-Za-z0-9_-]*?)(?P<end>\d+)",
+    re.IGNORECASE,
+)
 
 
 def _is_secret_reference(value: object) -> bool:
@@ -56,6 +65,57 @@ def _reject_plaintext_secrets(
     elif isinstance(content, list):
         for item in content:
             _reject_plaintext_secrets(item, secret_field_names)
+
+
+def _rows_from_content(content: dict[str, object]) -> list[dict[str, Any]] | None:
+    """Extract structured table rows when content represents a CSV-like template."""
+    rows = content.get("rows")
+    if rows is None:
+        return None
+    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        raise ValueError("配置 rows 必须是对象数组")
+    return [dict(row) for row in rows]
+
+
+def _csv_columns(
+    integration_id: str,
+    action_id: str,
+    rows: list[dict[str, Any]] | None,
+    preferred: list[str] | None = None,
+) -> list[str]:
+    """Return a stable field order: catalogue fields first, then extra columns."""
+    manifest = get_integration(integration_id)
+    action = get_action(manifest, action_id) if manifest else None
+    declared = [field.name for field in action.fields] if action else []
+    columns = list(dict.fromkeys([*(preferred or []), *declared]))
+    if rows:
+        extras = sorted({str(key) for row in rows for key in row if str(key) not in columns})
+        columns.extend(extras)
+    return columns
+
+
+def _validate_content(
+    integration_id: str,
+    action_id: str,
+    content: dict[str, object],
+    *,
+    require_valid_rows: bool,
+) -> list[dict[str, Any]] | None:
+    """Validate safe content and return its rows when it is table-shaped."""
+    manifest = get_integration(integration_id)
+    if manifest is None:
+        raise ValueError("集成不存在")
+    action = get_action(manifest, action_id)
+    if action is None:
+        raise ValueError("集成未声明该动作")
+    rows = _rows_from_content(content)
+    if rows is not None:
+        validation = validate_config_draft(integration_id, action_id, rows)
+        if require_valid_rows and not validation.valid:
+            raise ValueError("；".join(validation.errors))
+    secret_field_names = {field.name for field in action.fields if field.type == "secret"}
+    _reject_plaintext_secrets(content, secret_field_names)
+    return rows
 
 
 def list_catalog() -> list[IntegrationRead]:
@@ -226,21 +286,18 @@ def create_project_config(
 
     content = dict(payload.content)
     content_format = payload.content_format
-    secret_field_names = {field.name for field in action.fields if field.type == "secret"}
-    if payload.source == "template":
+    if payload.source == "template" and not content:
         if not payload.template_path:
             raise ValueError("模板导入必须提供 template_path")
         template = _resolve_template(payload.integration_id, payload.template_path)
         content_format = _template_format(template)
         content = _parse_template(template, content_format)
-    elif "rows" in content:
-        rows = content["rows"]
-        if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
-            raise ValueError("配置 rows 必须是对象数组")
-        validation = validate_config_draft(payload.integration_id, payload.action_id, rows)
-        if not validation.valid:
-            raise ValueError("；".join(validation.errors))
-    _reject_plaintext_secrets(content, secret_field_names)
+    rows = _validate_content(
+        payload.integration_id,
+        payload.action_id,
+        content,
+        require_valid_rows=payload.source not in {"ai_generated", "template"},
+    )
 
     config = IntegrationConfig(
         project_id=project_id,
@@ -250,6 +307,14 @@ def create_project_config(
         source=payload.source,
         content_format=content_format,
         template_path=payload.template_path,
+        template_version=1,
+        review_status="pending_review" if payload.source == "ai_generated" else "approved",
+        csv_columns=_csv_columns(
+            payload.integration_id,
+            payload.action_id,
+            rows,
+            payload.csv_columns,
+        ),
         content=content,
         description=payload.description,
     )
@@ -257,3 +322,161 @@ def create_project_config(
     db.commit()
     db.refresh(config)
     return config
+
+
+def get_project_config(db: Session, config_id: int) -> IntegrationConfig | None:
+    """Return one saved project template."""
+    return db.get(IntegrationConfig, config_id)
+
+
+def update_project_config(
+    db: Session,
+    config: IntegrationConfig,
+    payload: IntegrationConfigUpdate,
+) -> IntegrationConfig:
+    """Update an editable table template and advance its version when content changes."""
+    values = payload.model_dump(exclude_unset=True)
+    content_changed = "content" in values
+    content = dict(values.pop("content", config.content))
+    review_status = values.get("review_status", config.review_status)
+    rows = _validate_content(
+        config.integration_id,
+        config.action_id,
+        content,
+        require_valid_rows=review_status == "approved",
+    )
+    config.content = content
+    if content_changed:
+        config.template_version += 1
+    if "csv_columns" in values:
+        config.csv_columns = _csv_columns(
+            config.integration_id,
+            config.action_id,
+            rows,
+            values.pop("csv_columns"),
+        )
+    elif content_changed:
+        config.csv_columns = _csv_columns(
+            config.integration_id,
+            config.action_id,
+            rows,
+            config.csv_columns,
+        )
+    for field, value in values.items():
+        setattr(config, field, value)
+    db.commit()
+    db.refresh(config)
+    return config
+
+
+def delete_project_config(db: Session, config: IntegrationConfig) -> None:
+    """Delete one project-owned table template."""
+    db.delete(config)
+    db.commit()
+
+
+def _identifier_rows(
+    prompt: str,
+    default_values: dict[str, Any],
+    field_names: list[str],
+) -> list[dict[str, Any]]:
+    """Create deterministic draft rows from a requested identifier range.
+
+    This deliberately supports only an explicit range. It gives the operator a
+    reviewable starting point without inferring departments, passwords, or other
+    business data from a natural-language request.
+    """
+    matched = _IDENTIFIER_RANGE.search(prompt)
+    if matched is None:
+        raise ValueError("请在描述中提供编号范围，例如 qa1 到 qa20")
+    start = int(matched.group("start"))
+    end = int(matched.group("end"))
+    if end < start:
+        raise ValueError("编号范围的结束值不能小于开始值")
+    if end - start + 1 > 200:
+        raise ValueError("一次最多生成 200 行")
+    prefix = matched.group("start_prefix")
+    id_field = next((name for name in field_names if name not in default_values), None)
+    if id_field is None:
+        raise ValueError("请至少保留一个字段供编号范围生成")
+    rows: list[dict[str, Any]] = []
+    for number in range(start, end + 1):
+        row = dict(default_values)
+        row[id_field] = f"{prefix}{number}"
+        rows.append(row)
+    return rows
+
+
+def generate_project_config_draft(
+    db: Session,
+    project_id: int,
+    payload: IntegrationTemplateGenerateRequest,
+) -> IntegrationConfig:
+    """Create a non-executable AI batch draft and record its provenance."""
+    manifest = get_integration(payload.integration_id)
+    if manifest is None:
+        raise ValueError("集成不存在")
+    action = get_action(manifest, payload.action_id)
+    if action is None:
+        raise ValueError("集成未声明该动作")
+    field_names = [field.name for field in action.fields]
+    rows = _identifier_rows(payload.prompt, dict(payload.default_values), field_names)
+    content: dict[str, object] = {"rows": rows}
+    _validate_content(payload.integration_id, payload.action_id, content, require_valid_rows=False)
+
+    config = IntegrationConfig(
+        project_id=project_id,
+        integration_id=payload.integration_id,
+        action_id=payload.action_id,
+        name=payload.name,
+        source="ai_generated",
+        content_format="csv",
+        template_path=None,
+        template_version=1,
+        review_status="pending_review",
+        csv_columns=_csv_columns(payload.integration_id, payload.action_id, rows),
+        content=content,
+        description=f"AI 草稿：{payload.prompt}",
+    )
+    db.add(config)
+    db.flush()
+    record = AiRecord(
+        project_id=project_id,
+        related_type="integration_config",
+        related_id=config.id,
+        task_type="generate_template_rows",
+        input_context={
+            "integration_id": payload.integration_id,
+            "action_id": payload.action_id,
+            "prompt": payload.prompt,
+            "default_values": payload.default_values,
+        },
+        output_content=str(content),
+        parsed_output={"row_count": len(rows), "csv_columns": config.csv_columns},
+        review_status="pending_review",
+    )
+    db.add(record)
+    db.commit()
+    db.refresh(config)
+    return config
+
+
+def export_config_csv(config: IntegrationConfig) -> bytes:
+    """Serialize a row template as UTF-8 with BOM for Excel compatibility."""
+    rows = _rows_from_content(config.content)
+    if rows is None:
+        raise ValueError("此配置不是表格模板，无法导出 CSV")
+    columns = config.csv_columns or _csv_columns(config.integration_id, config.action_id, rows)
+    if not columns:
+        raise ValueError("模板没有可导出的列")
+    stream = io.StringIO(newline="")
+    writer = csv.DictWriter(stream, fieldnames=columns, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(rows)
+    return ("\ufeff" + stream.getvalue()).encode("utf-8")
+
+
+def csv_filename(name: str) -> str:
+    """Return a conservative CSV filename for browser downloads."""
+    normalized = re.sub(r'[^A-Za-z0-9_.-]+', "_", name).strip("._")
+    return f"{normalized or 'template'}.csv"

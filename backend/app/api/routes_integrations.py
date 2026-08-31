@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
@@ -14,6 +14,8 @@ from app.schemas.integration import (
 from app.schemas.integration_config import (
     IntegrationConfigCreate,
     IntegrationConfigRead,
+    IntegrationConfigUpdate,
+    IntegrationTemplateGenerateRequest,
     IntegrationTemplateRead,
 )
 from app.services import integration_service, project_service
@@ -89,4 +91,62 @@ def create_project_integration_config(
     try:
         return integration_service.create_project_config(db, project_id, payload)
     except (FileNotFoundError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.put("/integration-configs/{config_id}", response_model=IntegrationConfigRead)
+def update_project_integration_config(
+    config_id: int, payload: IntegrationConfigUpdate, db: DbSession
+) -> IntegrationConfigRead:
+    """Update a project-owned table template."""
+    config = integration_service.get_project_config(db, config_id)
+    if config is None:
+        raise HTTPException(status_code=404, detail="配置不存在")
+    try:
+        return integration_service.update_project_config(db, config, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/integration-configs/{config_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_project_integration_config(config_id: int, db: DbSession) -> None:
+    """Delete one project-owned table template."""
+    config = integration_service.get_project_config(db, config_id)
+    if config is None:
+        raise HTTPException(status_code=404, detail="配置不存在")
+    integration_service.delete_project_config(db, config)
+
+
+@router.get("/integration-configs/{config_id}/export.csv")
+def export_project_integration_config(config_id: int, db: DbSession) -> Response:
+    """Export a table template as UTF-8 CSV with a BOM for spreadsheet tools."""
+    config = integration_service.get_project_config(db, config_id)
+    if config is None:
+        raise HTTPException(status_code=404, detail="配置不存在")
+    try:
+        csv_data = integration_service.export_config_csv(config)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    filename = integration_service.csv_filename(config.name)
+    return Response(
+        content=csv_data,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post(
+    "/projects/{project_id}/integration-configs/ai-generate",
+    response_model=IntegrationConfigRead,
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_project_integration_template(
+    project_id: int, payload: IntegrationTemplateGenerateRequest, db: DbSession
+) -> IntegrationConfigRead:
+    """Generate a pending-review, non-executable batch template draft."""
+    if project_service.get_project(db, project_id) is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    try:
+        return integration_service.generate_project_config_draft(db, project_id, payload)
+    except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc

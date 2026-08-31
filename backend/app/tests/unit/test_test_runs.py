@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
+import respx
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -138,6 +139,32 @@ def test_create_run_with_case_ids(
     assert response.status_code == 201
     data = response.json()
     assert data["status"] in ("passed", "failed", "error")
+
+
+@respx.mock
+def test_environment_variables_are_available_to_test_steps(
+    client: TestClient,
+    db_session: Session,
+    project: Project,
+    environment: Environment,
+    test_case: TestCase,
+):
+    """Environment variables participate in the lowest-priority run scope."""
+    environment.variables = {"tenant": "health"}
+    test_case.steps[0].path = "/api/{{tenant}}"
+    db_session.commit()
+    respx.get("http://test.local/api/health").respond(200, json={"ok": True})
+
+    response = client.post(
+        f"/api/projects/{project.id}/test-runs",
+        json={
+            "environment_id": environment.id,
+            "name": "environment variable run",
+            "test_case_ids": [test_case.id],
+        },
+    )
+    assert response.status_code == 201
+    assert response.json()["status"] == "passed"
 
 
 def test_create_run_no_cases_returns_400(
