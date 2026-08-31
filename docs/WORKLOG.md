@@ -106,7 +106,7 @@ security    安全相关变更
 | 变更类型 | feature / security / test / docs |
 | 相关模块 | Environment / IntegrationConfig / AI / frontend integrations |
 | 完成人 | Codex |
-| 关联提交 | 提交后补充 |
+| 关联提交 | `1effba8` |
 
 #### 完成内容
 
