@@ -15,6 +15,8 @@ import { CodeScanList } from "./pages/CodeScanList";
 import { TestPackList } from "./pages/TestPackList";
 import { AiRecordList } from "./pages/AiRecordList";
 import { IntegrationList } from "./pages/IntegrationList";
+import { IntegrationRuntimeConfigList } from "./pages/IntegrationRuntimeConfigList";
+import { AiProviderConfigList } from "./pages/AiProviderConfigList";
 
 export function App() {
   return (
@@ -40,7 +42,9 @@ export function App() {
               <Route path="/projects/:projectId/code-scans" element={<CodeScanList />} />
               <Route path="/projects/:projectId/testpacks" element={<TestPackList />} />
               <Route path="/projects/:projectId/ai" element={<AiRecordList />} />
+              <Route path="/projects/:projectId/ai-settings" element={<AiProviderConfigList />} />
               <Route path="/projects/:projectId/integrations" element={<IntegrationList />} />
+              <Route path="/projects/:projectId/integration-configs" element={<IntegrationRuntimeConfigList />} />
             </Route>
             <Route path="*" element={<Navigate to="/projects" replace />} />
           </Routes>

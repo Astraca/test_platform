@@ -131,7 +131,9 @@ export function IntegrationList() {
     setConfigName(`${integration.name} 模板`);
     setTemplatePath(null);
     setValidation(null);
-    listIntegrationTemplates(integration.id).then(setTemplates).catch(() => setTemplates([]));
+    listIntegrationTemplates(integration.id)
+      .then((data) => setTemplates(data.filter((item) => item.content_format === "csv")))
+      .catch(() => setTemplates([]));
   };
 
   const openExisting = (config: IntegrationConfig) => {
@@ -146,7 +148,9 @@ export function IntegrationList() {
     setConfigName(config.name);
     setTemplatePath(config.template_path);
     setValidation(null);
-    listIntegrationTemplates(integration.id).then(setTemplates).catch(() => setTemplates([]));
+    listIntegrationTemplates(integration.id)
+      .then((data) => setTemplates(data.filter((item) => item.content_format === "csv")))
+      .catch(() => setTemplates([]));
   };
 
   const loadTemplate = (path: string) => {
@@ -267,13 +271,13 @@ export function IntegrationList() {
     <div className="integration-page">
       <div className="page-heading-row">
         <div>
-          <h1 className="page-title">自动化集成</h1>
-          <p className="page-subtitle">将既有脚本的输入数据维护为可审核的项目模板。</p>
+          <h1 className="page-title">CSV 模板</h1>
+          <p className="page-subtitle">维护供批量子脚本使用的行数据，不包含 Base URL、账号或密码。</p>
         </div>
         <Tag color="green" icon={<CheckCircleOutlined />}>已纳入 {items.length} 个集成</Tag>
       </div>
 
-      <Alert showIcon type="info" message="模板与凭据分离" description="批量模板仅保存业务数据和密钥引用；Base URL、密码和超时属于测试环境配置。当前页面不会执行门户操作。" style={{ marginBottom: 18 }} />
+      <Alert showIcon type="info" message="CSV 仅供子脚本使用" description="Base URL、账号、密码和其他运行参数请在“基本配置”中以 INI、.env、YAML 或 TOML 维护。当前页面不会执行门户操作。" style={{ marginBottom: 18 }} />
 
       {items.length === 0 ? <AntEmpty description="暂无集成项目" /> : (
         <Row gutter={[16, 16]}>
@@ -296,7 +300,7 @@ export function IntegrationList() {
       )}
 
       {projectId !== null && (
-        <Card title="项目批量模板" style={{ marginTop: 20 }}>
+        <Card title="项目 CSV 模板" style={{ marginTop: 20 }}>
           <Table<IntegrationConfig>
             dataSource={configs} rowKey="id" size="middle"
             locale={{ emptyText: "暂无已保存模板" }}

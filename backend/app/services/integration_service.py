@@ -292,6 +292,8 @@ def create_project_config(
         template = _resolve_template(payload.integration_id, payload.template_path)
         content_format = _template_format(template)
         content = _parse_template(template, content_format)
+    if content_format != "csv":
+        raise ValueError("基本信息配置请使用运行配置接口；此处只保存 CSV 模板")
     rows = _validate_content(
         payload.integration_id,
         payload.action_id,

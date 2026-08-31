@@ -76,8 +76,9 @@ GET  /appform/application/destroySession     回收会话
 └── session_scripts / validate
 ```
 
-环境负责 `base_url`、超时、代理和密钥引用；集成配置只保存动作输入和模板版本。两者分离后，
-测试数据可以跨环境复用，但不会把账号密码复制到 CSV 或测试用例中。
+环境负责 `base_url`、超时、代理和密钥引用；集成基本配置负责脚本专用的 INI、`.env`、YAML、
+TOML 参数；CSV 模板只保存动作的批量行数据和版本。三者分离后，测试数据可以跨环境复用，
+但不会把账号密码复制到 CSV 或测试用例中。
 
 ### 3.2 表格模板与 CSV
 

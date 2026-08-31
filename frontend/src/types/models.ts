@@ -369,3 +369,31 @@ export interface IntegrationConfig {
   created_at: string;
   updated_at: string;
 }
+
+export interface IntegrationRuntimeConfig {
+  id: number;
+  project_id: number;
+  integration_id: string;
+  name: string;
+  config_format: "ini" | "dotenv" | "yaml" | "toml";
+  content: string;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AiProviderConfig {
+  id: number;
+  project_id: number;
+  name: string;
+  provider: "mock" | "openai_compatible" | "ollama";
+  endpoint_url: string | null;
+  model_identifier: string | null;
+  credential_ref: string | null;
+  temperature_milli: number;
+  system_prompt: string | null;
+  prompt_templates: Record<string, string>;
+  is_default: boolean;
+  created_at: string;
+  updated_at: string;
+}

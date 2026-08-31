@@ -2,6 +2,7 @@ import type {
   Integration,
   IntegrationConfig,
   IntegrationConfigValidation,
+  IntegrationRuntimeConfig,
   IntegrationTemplate,
 } from "../types/models";
 import { API_BASE_URL, api } from "./client";
@@ -72,6 +73,39 @@ export async function downloadIntegrationConfigCsv(configId: number, filename: s
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = `${filename || "template"}.csv`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+}
+
+export function listIntegrationRuntimeConfigs(projectId: number) {
+  return api.get<IntegrationRuntimeConfig[]>(`/api/projects/${projectId}/integration-runtime-configs`);
+}
+
+export function createIntegrationRuntimeConfig(
+  projectId: number,
+  payload: Omit<IntegrationRuntimeConfig, "id" | "project_id" | "created_at" | "updated_at">,
+) {
+  return api.post<IntegrationRuntimeConfig>(`/api/projects/${projectId}/integration-runtime-configs`, payload);
+}
+
+export function updateIntegrationRuntimeConfig(
+  configId: number,
+  payload: Partial<Pick<IntegrationRuntimeConfig, "name" | "config_format" | "content" | "description">>,
+) {
+  return api.put<IntegrationRuntimeConfig>(`/api/integration-runtime-configs/${configId}`, payload);
+}
+
+export function deleteIntegrationRuntimeConfig(configId: number) {
+  return api.delete(`/api/integration-runtime-configs/${configId}`);
+}
+
+export async function downloadIntegrationRuntimeConfig(configId: number, filename: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/integration-runtime-configs/${configId}/download`);
+  if (!response.ok) throw new Error(`下载失败（${response.status}）`);
+  const blob = await response.blob();
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
   link.click();
   URL.revokeObjectURL(link.href);
 }

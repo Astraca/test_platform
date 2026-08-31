@@ -13,7 +13,7 @@ class IntegrationConfigCreate(BaseModel):
     action_id: str = Field(min_length=1, max_length=80)
     name: str = Field(min_length=1, max_length=120)
     source: Literal["template", "manual", "ai_generated"] = "manual"
-    content_format: str = Field(default="json", min_length=1, max_length=20)
+    content_format: str = Field(default="csv", min_length=1, max_length=20)
     template_path: str | None = Field(default=None, max_length=500)
     csv_columns: list[str] = Field(default_factory=list, max_length=100)
     content: dict[str, object] = Field(default_factory=dict)

@@ -97,6 +97,43 @@ security    安全相关变更
 
 ## 4. 任务记录
 
+### 2026-08-31：拆分集成基本配置、CSV 模板与 AI 配置
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 修正集成配置资产边界并增加本地 AI 配置入口 |
+| 状态 | DONE |
+| 变更类型 | feature / security / docs / test |
+| 相关模块 | IntegrationRuntimeConfig / AiProviderConfig / frontend navigation |
+| 完成人 | Codex |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 新增 `IntegrationRuntimeConfig`，独立保存并校验 INI、`.env`、YAML、TOML 脚本运行配置；CSV 模板页不再展示或导入非 CSV 文件。
+2. 基本配置支持下载为原配置格式，适用于 Base URL、用户名、超时等；密码、Token、Cookie 只能使用 `secret://` 或环境变量引用。
+3. 新增项目级 `AiProviderConfig` 和“AI 配置”页面，支持 Mock、Ollama、OpenAI 兼容本地模型端点、模型标识、默认配置与 Prompt 模板。
+4. 项目菜单拆为“基本配置”“CSV 模板”“AI 配置”“AI 记录”，避免把运行参数、批量数据和 AI 审核记录混在同一入口。
+5. 新增 Alembic `0009`；本地自动建表的开发数据库经结构核对后已标记为该迁移版本。
+
+#### 验证结果
+
+```bash
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run ruff check .
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run pytest
+npm run lint
+npm run build
+```
+
+结果：Ruff 通过；pytest `200 passed`；前端 lint 无错误（保留 1 条既有 Hook warning）；生产构建通过。
+浏览器确认三个页面可打开：`/integration-configs`、`/integrations`、`/ai-settings`。未保存测试配置，
+未调用本地模型或外部门户。
+
+#### 遗留问题
+
+1. AI Provider 当前完成配置资产与 Prompt 管理；实际 Provider 调用适配器和密钥引用解析仍需在执行层接入。
+2. CSV 模板的导入、列映射、版本差异审核尚未实现。
+
 ### 2026-08-31：实现版本化批量模板、CSV 导出和环境变量配置
 
 | 字段 | 内容 |

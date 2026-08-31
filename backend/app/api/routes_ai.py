@@ -14,10 +14,67 @@ from app.schemas.ai import (
     SummarizeFailureRequest,
     SummarizeFailureResponse,
 )
-from app.services import ai_service, endpoint_service, project_service
+from app.schemas.ai_provider_config import (
+    AiProviderConfigCreate,
+    AiProviderConfigRead,
+    AiProviderConfigUpdate,
+)
+from app.services import ai_provider_config_service, ai_service, endpoint_service, project_service
 
 router = APIRouter(prefix="/api", tags=["ai"])
 DbSession = Annotated[Session, Depends(get_db_session)]
+
+
+@router.get("/projects/{project_id}/ai-provider-configs", response_model=list[AiProviderConfigRead])
+def list_provider_configs(project_id: int, db: DbSession) -> list[AiProviderConfigRead]:
+    """List AI endpoint and prompt configurations for a project."""
+    if project_service.get_project(db, project_id) is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return ai_provider_config_service.list_provider_configs(db, project_id)
+
+
+@router.post(
+    "/projects/{project_id}/ai-provider-configs",
+    response_model=AiProviderConfigRead,
+    status_code=201,
+)
+def create_provider_config(
+    project_id: int,
+    payload: AiProviderConfigCreate,
+    db: DbSession,
+) -> AiProviderConfigRead:
+    """Save AI provider settings without calling the configured endpoint."""
+    if project_service.get_project(db, project_id) is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    try:
+        return ai_provider_config_service.create_provider_config(db, project_id, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.put("/ai-provider-configs/{config_id}", response_model=AiProviderConfigRead)
+def update_provider_config(
+    config_id: int,
+    payload: AiProviderConfigUpdate,
+    db: DbSession,
+) -> AiProviderConfigRead:
+    """Update AI endpoint or prompt settings."""
+    config = ai_provider_config_service.get_provider_config(db, config_id)
+    if config is None:
+        raise HTTPException(status_code=404, detail="AI 配置不存在")
+    try:
+        return ai_provider_config_service.update_provider_config(db, config, payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/ai-provider-configs/{config_id}", status_code=204)
+def delete_provider_config(config_id: int, db: DbSession) -> None:
+    """Delete AI endpoint and prompt settings."""
+    config = ai_provider_config_service.get_provider_config(db, config_id)
+    if config is None:
+        raise HTTPException(status_code=404, detail="AI 配置不存在")
+    ai_provider_config_service.delete_provider_config(db, config)
 
 
 @router.post(

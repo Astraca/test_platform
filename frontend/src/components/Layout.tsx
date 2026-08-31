@@ -13,6 +13,7 @@ import {
     FileZipOutlined,
     RobotOutlined,
     DeploymentUnitOutlined,
+    SettingOutlined,
 } from "@ant-design/icons";
 
 const { Sider, Content } = AntLayout;
@@ -73,8 +74,10 @@ export function ProjectLayout() {
     { key: `${base}/quality`, icon: <DashboardOutlined />, label: "质量" },
     { key: `${base}/code-scans`, icon: <CodeOutlined />, label: "扫描" },
     { key: `${base}/testpacks`, icon: <FileZipOutlined />, label: "测试包" },
-    { key: `${base}/ai`, icon: <RobotOutlined />, label: "AI" },
-    { key: `${base}/integrations`, icon: <DeploymentUnitOutlined />, label: "自动化集成" },
+    { key: `${base}/ai`, icon: <RobotOutlined />, label: "AI 记录" },
+    { key: `${base}/ai-settings`, icon: <SettingOutlined />, label: "AI 配置" },
+    { key: `${base}/integration-configs`, icon: <SettingOutlined />, label: "基本配置" },
+    { key: `${base}/integrations`, icon: <DeploymentUnitOutlined />, label: "CSV 模板" },
   ];
 
   return (

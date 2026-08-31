@@ -577,6 +577,21 @@ target_type 仅用于匹配建议，不得触发核心硬编码逻辑。
 `review_status` 支持 `pending_review`、`approved` 和 `rejected`。AI 生成内容必须为
 `pending_review`；CSV 导出使用 `csv_columns` 的固定顺序，并编码为 UTF-8 with BOM。
 
+## 5.13.1 IntegrationRuntimeConfig
+
+表示一个集成在项目中的文件型运行配置，独立于 `IntegrationConfig` 的 CSV 行模板。
+
+字段：`project_id`、`integration_id`、`name`、`config_format`、`content`、`description`、
+`created_at`、`updated_at`。`config_format` 仅允许 `ini`、`dotenv`、`yaml`、`toml`。
+内容写入前必须完成对应格式解析，并拒绝明文敏感值。
+
+## 5.13.2 AiProviderConfig
+
+表示项目的 AI 服务与 Prompt 配置。字段采用通用命名：`provider`、`endpoint_url`、
+`model_identifier`、`credential_ref`、`temperature_milli`、`system_prompt`、
+`prompt_templates`、`is_default`。Provider 支持 `mock`、`ollama`、`openai_compatible`；
+本地服务使用普通 HTTP 端点，凭据如有需要必须使用引用而非明文。
+
 ## 5.14 QualityMetric
 
 表示质量指标。
@@ -793,11 +808,25 @@ POST /api/projects/{project_id}/integration-configs/ai-generate
 PUT  /api/integration-configs/{config_id}
 DELETE /api/integration-configs/{config_id}
 GET  /api/integration-configs/{config_id}/export.csv
+GET  /api/projects/{project_id}/integration-runtime-configs
+POST /api/projects/{project_id}/integration-runtime-configs
+PUT  /api/integration-runtime-configs/{config_id}
+DELETE /api/integration-runtime-configs/{config_id}
+GET  /api/integration-runtime-configs/{config_id}/download
 ```
 
 当前 API 负责目录发现、模板读取、行级表格维护、UTF-8 CSV 导出、AI 草稿和项目配置持久化，
 不执行旧脚本。后续执行应由固定入口适配器提交到隔离 Worker，统一转换为 TestRun、TestResult
 和 Artifact。
+
+## 6.13 AI Provider Config API
+
+```text
+GET    /api/projects/{project_id}/ai-provider-configs
+POST   /api/projects/{project_id}/ai-provider-configs
+PUT    /api/ai-provider-configs/{config_id}
+DELETE /api/ai-provider-configs/{config_id}
+```
 
 ## 7. 测试执行器规格
 
