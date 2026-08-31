@@ -108,7 +108,7 @@ export function AiProviderConfigList() {
   return (
     <div>
       <div className="page-heading-row">
-        <div><h1 className="page-title">AI 配置</h1><p className="page-subtitle">配置 Mock、本地 Ollama 或 OpenAI 兼容模型端点，以及项目 Prompt 模板。</p></div>
+        <h1 className="page-title">AI 配置</h1>
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>新建 AI 配置</Button>
       </div>
       {configs.length === 0 ? <Empty description="暂无 AI 配置" /> : (

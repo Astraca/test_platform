@@ -117,7 +117,7 @@ export function IntegrationRuntimeConfigList() {
   return (
     <div>
       <div className="page-heading-row">
-        <div><h1 className="page-title">基本配置</h1><p className="page-subtitle">为集成脚本保存独立的 INI、.env、YAML 或 TOML 运行配置。</p></div>
+        <h1 className="page-title">基本配置</h1>
         <Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>新建配置</Button>
       </div>
       {configs.length === 0 ? <Empty description="暂无基本配置" /> : (

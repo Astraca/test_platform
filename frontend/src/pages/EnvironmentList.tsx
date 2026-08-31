@@ -193,7 +193,6 @@ export function EnvironmentList() {
     <div>
       <div style={{ marginBottom: 24 }}>
         <h1 className="page-title">测试环境</h1>
-        <p className="page-subtitle">配置 Base URL、认证、超时和环境变量。批量模板不保存密码或地址，凭据在列表中始终脱敏。</p>
       </div>
 
       <div className="soft-toolbar" style={{ marginBottom: 20 }}>

@@ -218,6 +218,48 @@ body {
   box-shadow: 2px 0 16px rgba(126, 108, 211, 0.06);
 }
 
+.app-sider {
+  position: sticky !important;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  padding-top: 12px;
+  z-index: 20;
+}
+
+.platform-wordmark {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  color: var(--color-text-main);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.project-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  margin: 0 12px;
+  padding: 0 8px;
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.project-back-link:hover {
+  color: var(--color-primary-active);
+}
+
+.mobile-nav-trigger {
+  display: none;
+}
+
 .sidebar-light .ant-menu-item {
   border-radius: 12px !important;
   margin: 2px 8px !important;
@@ -237,6 +279,14 @@ body {
 .sidebar-light .ant-menu-item:not(.ant-menu-item-selected):hover {
   background: rgba(240, 237, 255, 0.45) !important;
   color: #7c3aed !important;
+}
+
+.sidebar-light .ant-menu-item-group-title {
+  padding: 16px 20px 5px !important;
+  color: var(--color-text-tertiary) !important;
+  font-size: 11px !important;
+  font-weight: 600;
+  line-height: 1.2 !important;
 }
 
 /* ── Ant Design overrides ───────────────────────────────────────────── */
@@ -345,8 +395,40 @@ body {
 }
 
 @media (max-width: 720px) {
+  .soft-page {
+    padding: 64px 16px 20px !important;
+  }
+
+  .app-sider {
+    position: fixed !important;
+    left: 0;
+    z-index: 40;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+  }
+
+  .app-sider.mobile-nav-open {
+    transform: translateX(0);
+  }
+
+  .mobile-nav-trigger {
+    display: inline-flex;
+    position: fixed;
+    top: 12px;
+    left: 8px;
+    z-index: 50;
+    width: 36px;
+    height: 36px;
+    color: var(--color-primary-active);
+    background: var(--color-bg-card);
+    border: 1px solid var(--color-border);
+    border-radius: 6px;
+    box-shadow: 2px 2px 8px rgba(126, 108, 211, 0.16);
+  }
+
   .page-heading-row {
     flex-direction: column;
+    align-items: flex-start;
   }
 
   .integration-card .ant-card-body {

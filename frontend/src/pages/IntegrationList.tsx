@@ -270,14 +270,9 @@ export function IntegrationList() {
   return (
     <div className="integration-page">
       <div className="page-heading-row">
-        <div>
-          <h1 className="page-title">CSV 模板</h1>
-          <p className="page-subtitle">维护供批量子脚本使用的行数据，不包含 Base URL、账号或密码。</p>
-        </div>
+        <h1 className="page-title">CSV 模板</h1>
         <Tag color="green" icon={<CheckCircleOutlined />}>已纳入 {items.length} 个集成</Tag>
       </div>
-
-      <Alert showIcon type="info" message="CSV 仅供子脚本使用" description="Base URL、账号、密码和其他运行参数请在“基本配置”中以 INI、.env、YAML 或 TOML 维护。当前页面不会执行门户操作。" style={{ marginBottom: 18 }} />
 
       {items.length === 0 ? <AntEmpty description="暂无集成项目" /> : (
         <Row gutter={[16, 16]}>

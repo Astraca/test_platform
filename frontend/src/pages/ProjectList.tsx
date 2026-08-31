@@ -84,8 +84,7 @@ export function ProjectList() {
             title={<span style={{ fontSize: 20, fontWeight: 600, color: "#2F2B3F" }}>还没有项目</span>}
             subTitle={
               <span style={{ color: "#6D6780", fontSize: 14 }}>
-                在上方输入项目名称并点击"创建项目"来开始管理测试资产。<br />
-                每个项目对应一个被测系统，支持配置多套环境、导入接口文档、编写用例和自动化执行。
+                在上方输入项目名称并点击"创建项目"开始。
               </span>
             }
           />
