@@ -97,6 +97,35 @@ security    安全相关变更
 
 ## 4. 任务记录
 
+### 2026-08-31：修复项目接口数据库连接导致的 500
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 修复 `/api/projects` 因本地 PostgreSQL 未启动返回 500 |
+| 状态 | DONE |
+| 变更类型 | fix / test / docs |
+| 相关模块 | backend configuration / database |
+| 完成人 | Codex |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 将未设置 `DATABASE_URL` 时的默认数据库改为 `sqlite:///./dev.db`，与 `.env.example` 的本地开发配置一致。
+2. 保留 `DATABASE_URL` 覆盖能力；部署到 PostgreSQL 时只需在 `backend/.env` 或环境变量中配置连接串。
+
+#### 验证结果
+
+```bash
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run ruff check .
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run pytest
+```
+
+结果：Ruff 通过，pytest `190 passed`。
+
+#### 遗留问题
+
+无。若本机已有 `DATABASE_URL` 环境变量或 `backend/.env` 指向不可用的 PostgreSQL，需要删除该配置或启动前改为 SQLite。
+
 ### 2026-08-31：修复项目页面 Failed to fetch
 
 | 字段 | 内容 |

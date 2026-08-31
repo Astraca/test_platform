@@ -15,7 +15,10 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     app_env: str = Field(default="development", alias="APP_ENV")
     database_url: str = Field(
-        default="postgresql+psycopg://quality:quality@localhost:5432/quality_test_platform",
+        # SQLite keeps the local development startup self-contained. Set
+        # DATABASE_URL to PostgreSQL (or another supported database) in
+        # deployment environments.
+        default="sqlite:///./dev.db",
         alias="DATABASE_URL",
     )
     redis_url: str = Field(default="redis://localhost:6379/0", alias="REDIS_URL")
