@@ -1,0 +1,18 @@
+[portal]
+# 门户根地址，不要包含 /sysadmin 或 /appform。
+base_url = https://172.28.xxx.xxx
+
+# 门户登录用户名。
+username = CHANGE_ME
+
+# 门户登录密码。实际 portal.ini 会被 .gitignore 忽略。
+password = CHANGE_ME
+
+# 正式环境建议填写内部 CA 证书的绝对路径；留空则使用系统信任库。
+ca_bundle =
+
+# 单次 HTTP 请求超时秒数，必须是正整数。
+timeout = 60
+
+# 仅临时测试时设为 true；正式环境应保持 false 并配置 CA。
+insecure = false

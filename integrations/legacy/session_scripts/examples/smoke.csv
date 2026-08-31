@@ -1,0 +1,2 @@
+appid,appname,idle_timeout_sec,cpu_limit_percent,idle_wait_sec,monitor_interval_sec
+wordpad_multiapp_roaming,WordPad Roaming smoke,240,80,5,2

@@ -1,0 +1,38 @@
+[project]
+name = "session-scripts"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "HaoFeng", email = "fenghao493@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "selenium>=4.25",
+    "pytest>=8.0",
+    "ruff>=0.8",
+    "openpyxl>=3.1",
+    "requests>=2.32",
+    "pycryptodome>=3.20",
+    "python-dotenv>=1.0",
+]
+
+[project.scripts]
+session-scripts = "session_scripts:main"
+session = "session_scripts:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[build-system]
+requires = ["uv_build>=0.12.2,<0.13.0"]
+build-backend = "uv_build"
+
+[[tool.uv.index]]
+name = "tsinghua"
+default = true
+url = "https://mirrors.aliyun.com/pypi/simple"

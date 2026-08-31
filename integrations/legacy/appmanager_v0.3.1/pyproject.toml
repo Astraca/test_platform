@@ -1,0 +1,44 @@
+[project]
+# 项目元数据和 uv 使用的运行时依赖。
+name = "app-portal-manager"
+version = "0.3.1"
+description = "Internal portal application creation, online, and authorization automation"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    # 管理后台登录所需的 RSA 加密支持。
+    "cryptography>=43.0.0",
+    # 为兼容旧流程继续支持 XLSX；CSV 是主要输入格式。
+    "openpyxl>=3.1.5",
+    # 批量处理时，所有应用共用一个持久化 Cookie 会话。
+    "requests>=2.32.0",
+    # 提供友好的进度信息和最终结果表格。
+    "rich>=13.9.0",
+]
+
+[project.scripts]
+# 暴露 `uv run app ...` 短命令，无需额外包装脚本。
+app = "app_manager.cli:main"
+
+[dependency-groups]
+# 开发依赖；默认执行 `uv sync` 时一并安装。
+dev = [
+    "pytest>=8.3.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/app_manager"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+# 阿里云 镜像源
+[[tool.uv.index]]
+name = "aliyun"
+url = "https://mirrors.aliyun.com/pypi/simple/"
+default = true

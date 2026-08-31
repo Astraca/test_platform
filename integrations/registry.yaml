@@ -1,0 +1,91 @@
+version: 1
+description: >-
+  Platform integration catalog. Legacy projects are copied for unified discovery;
+  their source code and independent runtime remain unchanged.
+integrations:
+  - id: appmanager
+    name: 应用门户管理
+    version: 0.3.1
+    kind: portal_api
+    source_path: integrations/legacy/appmanager_v0.3.1
+    copied_from: ../appmanager_v0.3.1
+    description: 批量校验、预检、创建、上线、授权和下线门户应用。
+    safety: destructive_actions
+    actions:
+      - id: validate
+        name: 本地校验
+        mode: local_validation
+        input_format: csv
+        fields:
+          - {name: appId, label: 应用 ID, type: string, required: true}
+          - {name: appName, label: 应用名称, type: string, required: true}
+          - {name: appPath, label: 应用路径, type: string}
+          - {name: appOs, label: 操作系统, type: string}
+          - {name: appType, label: 应用类型, type: string}
+      - id: preflight
+        name: 远程预检
+        mode: remote_read
+        input_format: csv
+        fields: []
+      - id: all
+        name: 完整流程
+        mode: remote_write
+        input_format: csv
+        fields: []
+
+  - id: usermanager
+    name: 门户用户管理
+    version: 0.0.1
+    kind: portal_api
+    source_path: integrations/legacy/usermanager_v0.0.1
+    copied_from: ../usermanager_v0.0.1
+    description: 批量校验、预检和创建门户用户，支持部门和角色目录同步。
+    safety: destructive_actions
+    actions:
+      - id: validate
+        name: 本地校验
+        mode: local_validation
+        input_format: csv
+        fields:
+          - {name: 登录账号, label: 登录账号, type: string, required: true}
+          - {name: 用户中文名, label: 用户中文名, type: string, required: true}
+          - {name: 所属部门ID, label: 所属部门 ID, type: integer, required: true}
+          - {name: 用户密码, label: 初始密码, type: secret, required: true}
+          - {name: 用户角色编号, label: 角色编号, type: string}
+      - id: preflight
+        name: 远程预检
+        mode: remote_read
+        input_format: csv
+        fields: []
+      - id: all
+        name: 批量创建
+        mode: remote_write
+        input_format: csv
+        fields: []
+
+  - id: session_scripts
+    name: 应用会话测试
+    version: 0.1.0
+    kind: portal_remote
+    source_path: integrations/legacy/session_scripts
+    copied_from: ../session_scripts
+    description: 启动会话、监控空闲策略并进行远程 Windows/Linux 会话确认。
+    safety: remote_execution
+    actions:
+      - id: preflight
+        name: 会话预检
+        mode: remote_read
+        input_format: csv
+        fields:
+          - {name: appId, label: 应用 ID, type: string, required: true}
+          - {name: appName, label: 应用名称, type: string, required: true}
+      - id: validate
+        name: 会话验证
+        mode: remote_write
+        input_format: csv
+        fields: []
+      - id: all
+        name: 预检并验证
+        mode: remote_write
+        input_format: csv
+        fields: []
