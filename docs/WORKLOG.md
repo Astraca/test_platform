@@ -106,7 +106,7 @@ security    安全相关变更
 | 变更类型 | feature / security / docs / test |
 | 相关模块 | IntegrationRuntimeConfig / AiProviderConfig / frontend navigation |
 | 完成人 | Codex |
-| 关联提交 | 提交后补充 |
+| 关联提交 | `a9dc8af` |
 
 #### 完成内容
 
