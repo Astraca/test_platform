@@ -97,6 +97,39 @@ security    安全相关变更
 
 ## 4. 任务记录
 
+### 2026-08-31：修复项目页面 Failed to fetch
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 修复前端项目详情请求无法连接后端的问题 |
+| 状态 | DONE |
+| 变更类型 | fix / test / docs |
+| 相关模块 | frontend API client / Vite proxy |
+| 完成人 | Codex |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 前端 API 默认改为同源路径，避免 `localhost` 在 macOS 上解析到 IPv6 而后端仅监听 IPv4 时连接失败。
+2. Vite 增加 `/api` 到 `127.0.0.1:8000` 的开发代理，项目列表和项目详情请求统一经过代理。
+3. OpenAPI 模板下载复用统一 API 基地址，支持开发代理和 `VITE_API_BASE_URL` 部署覆盖。
+4. 网络连接异常转换为明确的中文提示，便于区分后端未启动和接口返回错误。
+
+#### 验证结果
+
+```bash
+npm run lint
+npm run build
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run ruff check .
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run pytest
+```
+
+结果：前端构建通过，lint 无错误（保留 1 个既有 Hook warning）；后端 Ruff 通过，pytest `190 passed`。
+
+#### 遗留问题
+
+无。生产环境若前后端分离部署，请设置 `VITE_API_BASE_URL` 为可访问的后端地址。
+
 ### 2026-08-31：修复 macOS 启动脚本兼容性
 
 | 字段 | 内容 |

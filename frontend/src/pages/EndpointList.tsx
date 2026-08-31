@@ -11,11 +11,10 @@ import type { Endpoint } from "../types/models";
 import { Loading, ErrorBlock, Empty } from "../components";
 import { formatDateTime } from "../utils/labels";
 import { filterByKeyword } from "../utils/search";
-import { api } from "../api/client";
+import { API_BASE_URL, api } from "../api/client";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
-const TEMPLATE_URL = (pid: number, fmt: string) => `${API_BASE}/api/projects/${pid}/api-specs/template/${fmt}`;
+const TEMPLATE_URL = (pid: number, fmt: string) => `${API_BASE_URL}/api/projects/${pid}/api-specs/template/${fmt}`;
 
 interface PreviewItem {
   method: string;
