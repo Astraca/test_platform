@@ -106,7 +106,7 @@ security    安全相关变更
 | 变更类型 | fix / test / docs |
 | 相关模块 | backend configuration / database |
 | 完成人 | Codex |
-| 关联提交 | 提交后补充 |
+| 关联提交 | `3363a2f` |
 
 #### 完成内容
 
