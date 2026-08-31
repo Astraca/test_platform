@@ -307,3 +307,39 @@ export interface AiRecord {
   error_message: string | null;
   created_at: string;
 }
+
+// ── Legacy integrations ──────────────────────────────────────────────
+
+export interface IntegrationField {
+  name: string;
+  label: string;
+  type: string;
+  required: boolean;
+}
+
+export interface IntegrationAction {
+  id: string;
+  name: string;
+  mode: string;
+  input_format: string;
+  fields: IntegrationField[];
+}
+
+export interface Integration {
+  id: string;
+  name: string;
+  version: string;
+  kind: string;
+  source_path: string;
+  description: string;
+  safety: string;
+  actions: IntegrationAction[];
+}
+
+export interface IntegrationConfigValidation {
+  integration_id: string;
+  action: string;
+  valid: boolean;
+  errors: string[];
+  row_count: number;
+}

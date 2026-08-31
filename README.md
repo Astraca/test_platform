@@ -12,8 +12,14 @@ generic and must not hardcode research-analysis-specific fields or workflows.
 backend/    FastAPI backend managed with uv
 frontend/   Vite React TypeScript frontend
 testpacks/  System-specific testing assets
+integrations/ Read-only copies and registry for legacy automation projects
 docs/       Product and technical specifications
 ```
+
+The integration catalog currently includes the application portal manager, portal user manager,
+and session test scripts. The copied legacy projects remain independently runnable. The platform
+currently provides catalog discovery and configuration-draft validation; remote execution will be
+added through isolated adapters/workers.
 
 ## Backend
 

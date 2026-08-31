@@ -14,6 +14,7 @@ import { QualityDashboard } from "./pages/QualityDashboard";
 import { CodeScanList } from "./pages/CodeScanList";
 import { TestPackList } from "./pages/TestPackList";
 import { AiRecordList } from "./pages/AiRecordList";
+import { IntegrationList } from "./pages/IntegrationList";
 
 export function App() {
   return (
@@ -24,6 +25,7 @@ export function App() {
             <Route element={<Layout />}>
               <Route path="/" element={<Navigate to="/projects" replace />} />
               <Route path="/projects" element={<ProjectList />} />
+              <Route path="/integrations" element={<IntegrationList />} />
             </Route>
             <Route element={<ProjectLayout />}>
               <Route path="/projects/:projectId" element={<ProjectOverview />} />

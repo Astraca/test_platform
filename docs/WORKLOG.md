@@ -97,6 +97,55 @@ security    安全相关变更
 
 ## 4. 任务记录
 
+### 2026-08-31：建立旧自动化脚本统一集成目录
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 统一管理 appmanager、usermanager、session_scripts 旧自动化项目 |
+| 状态 | DONE |
+| 变更类型 | feature / infra / test / docs |
+| 相关模块 | integrations / Backend / Frontend |
+| 完成人 | Codex |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 新增 `integrations/registry.yaml`，统一声明三套旧自动化项目、动作、输入字段和安全等级。
+2. 在 `integrations/legacy/` 复制旧项目的源代码、测试、示例和文档；排除凭据、运行配置、真实数据、日志、报告、缓存和虚拟环境。
+3. 新增后端集成目录读取和配置草稿校验 API，校验只使用固定注册清单，不执行网络请求、shell 或旧脚本。
+4. 新增前端“自动化集成”页面，沿用现有 Ant Design 视觉风格，支持响应式卡片、动作选择、JSON 配置草稿和校验反馈。
+5. 明确 `calcappmanager`、`cpu_usage`、`icnlp_ei` 暂不纳入本次集成目录。
+
+#### 影响范围
+
+1. `integrations/`。
+2. `backend/app/integrations/`、`backend/app/api/routes_integrations.py`、`backend/app/services/integration_service.py`、`backend/app/schemas/integration.py`。
+3. `frontend/src/pages/IntegrationList.tsx`、`frontend/src/api/integrations.ts`、`frontend/src/types/models.ts`、`frontend/src/components/Layout.tsx`、`frontend/src/styles.css`。
+4. `README.md`。
+
+#### 验证结果
+
+```bash
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run ruff check .
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run pytest
+npm run lint
+npm run build
+```
+
+结果：后端 Ruff 通过，后端 pytest `190 passed`；前端 lint 0 errors（保留 1 个既有 Hook warning）；前端 build 通过（保留动态导入和 bundle 体积提示）。
+
+#### 遗留问题
+
+1. 旧脚本尚未接入远程执行 Worker；当前平台只做目录管理和配置校验。
+2. 配置草稿尚未持久化到数据库，也尚未接入 AI 批量生成。
+3. 后续需要为每套集成实现固定入口适配器、临时配置渲染、结果标准化和 Artifact 保存。
+
+#### 后续动作
+
+1. 建立 Action/Workflow 编排模型和异步执行 Worker。
+2. 优先接入 appmanager、usermanager 的本地校验和远程预检适配器。
+3. 再接入 session_scripts 的长时任务和远程探测能力。
+
 ### 2026-XX-XX：项目开发文档初始化
 
 | 字段   | 内容                     |

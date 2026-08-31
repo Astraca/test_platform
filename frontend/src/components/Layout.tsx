@@ -12,6 +12,7 @@ import {
   CodeOutlined,
   FileZipOutlined,
   RobotOutlined,
+  DeploymentUnitOutlined,
 } from "@ant-design/icons";
 
 const { Sider, Content } = AntLayout;
@@ -33,6 +34,7 @@ export function Layout() {
 
   const items: MenuProps["items"] = [
     { key: "/projects", icon: <ProjectOutlined />, label: "项目" },
+    { key: "/integrations", icon: <DeploymentUnitOutlined />, label: "自动化集成" },
   ];
 
   return (

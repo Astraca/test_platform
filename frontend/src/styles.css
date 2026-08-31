@@ -259,6 +259,101 @@ body {
   margin: 16px 0 8px !important;
 }
 
+/* ── Integration catalog ───────────────────────────────────────────── */
+.integration-page {
+  width: min(100%, 1440px);
+  margin: 0 auto;
+}
+
+.page-heading-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.integration-card {
+  height: 100%;
+}
+
+.integration-card .ant-card-body {
+  display: flex;
+  min-height: 188px;
+  flex-direction: column;
+  padding: 20px;
+}
+
+.integration-card-head,
+.integration-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.integration-card-title {
+  font-size: 17px;
+}
+
+.integration-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.integration-card-meta .ant-tag {
+  margin-inline-end: 0;
+}
+
+.integration-card-icon {
+  color: var(--color-primary);
+  font-size: 24px;
+}
+
+.integration-card-description {
+  flex: 1;
+  margin: 18px 0 !important;
+  color: var(--color-text-secondary);
+}
+
+.integration-card-footer .ant-btn {
+  flex: 0 0 auto;
+}
+
+.integration-path {
+  overflow-wrap: anywhere;
+  margin-top: 6px;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--color-bg-soft);
+  color: var(--color-text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.integration-field-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 8px;
+}
+
+.integration-field-list .ant-tag {
+  margin-inline-end: 0;
+}
+
+@media (max-width: 720px) {
+  .page-heading-row {
+    flex-direction: column;
+  }
+
+  .integration-card .ant-card-body {
+    min-height: 160px;
+  }
+}
+
 /* smooth page-switch animation */
 .ant-table-body {
   transition: height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
