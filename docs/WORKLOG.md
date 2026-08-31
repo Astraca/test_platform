@@ -97,6 +97,41 @@ security    安全相关变更
 
 ## 4. 任务记录
 
+### 2026-08-31：将自动化集成纳入项目并持久化配置
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 建立项目级集成配置、模板导入和保存能力 |
+| 状态 | DONE |
+| 变更类型 | feature / design / test / docs |
+| 相关模块 | IntegrationConfig / integrations API / 前端项目导航 |
+| 完成人 | Codex |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 新增 `IntegrationConfig` 项目资产模型和 Alembic migration，保存集成、动作、来源、模板路径和 JSON 配置内容。
+2. 新增安全模板读取 API，支持集成副本中的 `.example` 与 `examples/` 样例，拒绝路径穿越并限制文件大小。
+3. 新增项目配置列表/保存 API；手动 rows 保存前复用集成字段校验，模板导入由服务端重新读取受控文件。
+4. 新增项目级“自动化集成”页面入口，支持加载本地模板、手动编辑、保存到当前项目并查看已保存配置；顶层入口调整为“集成目录”。
+5. 明确当前仍不执行旧脚本，后续通过固定适配器和隔离 Worker 生成 TestRun/TestResult/Artifact。
+
+#### 验证结果
+
+```bash
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run ruff check .
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run pytest
+npm run lint
+npm run build
+```
+
+结果：Ruff 通过，pytest `195 passed`；前端 lint 无错误（保留 1 个既有 Hook warning），build 通过。
+
+#### 遗留问题
+
+1. 旧脚本尚未接入执行 Worker；当前只完成项目级配置资产和安全校验。
+2. 敏感凭据需要后续接入密钥引用/加密存储，配置正文不应保存明文密码。
+
 ### 2026-08-31：修复项目接口数据库连接导致的 500
 
 | 字段 | 内容 |

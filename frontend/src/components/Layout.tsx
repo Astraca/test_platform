@@ -9,10 +9,10 @@ import {
   AppstoreOutlined,
   PlayCircleOutlined,
   DashboardOutlined,
-  CodeOutlined,
-  FileZipOutlined,
-  RobotOutlined,
-  DeploymentUnitOutlined,
+    CodeOutlined,
+    FileZipOutlined,
+    RobotOutlined,
+    DeploymentUnitOutlined,
 } from "@ant-design/icons";
 
 const { Sider, Content } = AntLayout;
@@ -34,7 +34,7 @@ export function Layout() {
 
   const items: MenuProps["items"] = [
     { key: "/projects", icon: <ProjectOutlined />, label: "项目" },
-    { key: "/integrations", icon: <DeploymentUnitOutlined />, label: "自动化集成" },
+    { key: "/integrations", icon: <DeploymentUnitOutlined />, label: "集成目录" },
   ];
 
   return (
@@ -74,6 +74,7 @@ export function ProjectLayout() {
     { key: `${base}/code-scans`, icon: <CodeOutlined />, label: "扫描" },
     { key: `${base}/testpacks`, icon: <FileZipOutlined />, label: "测试包" },
     { key: `${base}/ai`, icon: <RobotOutlined />, label: "AI" },
+    { key: `${base}/integrations`, icon: <DeploymentUnitOutlined />, label: "自动化集成" },
   ];
 
   return (

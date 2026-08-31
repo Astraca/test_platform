@@ -40,6 +40,7 @@ export function App() {
               <Route path="/projects/:projectId/code-scans" element={<CodeScanList />} />
               <Route path="/projects/:projectId/testpacks" element={<TestPackList />} />
               <Route path="/projects/:projectId/ai" element={<AiRecordList />} />
+              <Route path="/projects/:projectId/integrations" element={<IntegrationList />} />
             </Route>
             <Route path="*" element={<Navigate to="/projects" replace />} />
           </Routes>

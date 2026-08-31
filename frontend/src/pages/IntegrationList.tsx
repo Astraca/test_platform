@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useParams } from "react-router-dom";
 import {
   Alert,
   Button,
@@ -15,8 +16,14 @@ import {
   message,
 } from "antd";
 import { CheckCircleOutlined, CodeOutlined, PlayCircleOutlined, PlusOutlined } from "@ant-design/icons";
-import { listIntegrations, validateIntegrationConfig } from "../api/integrations";
-import type { Integration, IntegrationAction } from "../types/models";
+import {
+  createProjectIntegrationConfig,
+  listIntegrationTemplates,
+  listIntegrations,
+  listProjectIntegrationConfigs,
+  validateIntegrationConfig,
+} from "../api/integrations";
+import type { Integration, IntegrationAction, IntegrationConfig, IntegrationTemplate } from "../types/models";
 import { ErrorBlock, Loading } from "../components";
 
 const { Text, Paragraph } = Typography;
@@ -35,6 +42,13 @@ export function IntegrationList() {
   const [rowsText, setRowsText] = useState("[{}]");
   const [validation, setValidation] = useState<string | null>(null);
   const [validating, setValidating] = useState(false);
+  const [templates, setTemplates] = useState<IntegrationTemplate[]>([]);
+  const [templatePath, setTemplatePath] = useState<string | null>(null);
+  const [configName, setConfigName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [configs, setConfigs] = useState<IntegrationConfig[]>([]);
+  const { projectId: projectIdParam } = useParams<{ projectId: string }>();
+  const projectId = projectIdParam ? Number(projectIdParam) : null;
 
   const load = () => {
     setLoading(true);
@@ -46,6 +60,11 @@ export function IntegrationList() {
 
   useEffect(load, []);
 
+  useEffect(() => {
+    if (projectId === null || !Number.isInteger(projectId)) return;
+    listProjectIntegrationConfigs(projectId).then(setConfigs).catch(() => setConfigs([]));
+  }, [projectId]);
+
   const actionOptions = useMemo(
     () => selected?.actions.map((item) => ({ label: item.name, value: item.id })) ?? [],
     [selected],
@@ -55,6 +74,17 @@ export function IntegrationList() {
     setSelected(integration);
     setAction(integration.actions[0] ?? null);
     setRowsText("[{}]");
+    setConfigName(`${integration.name} 配置`);
+    setTemplatePath(null);
+    setValidation(null);
+    listIntegrationTemplates(integration.id).then(setTemplates).catch(() => setTemplates([]));
+  };
+
+  const loadTemplate = (path: string) => {
+    const template = templates.find((item) => item.path === path);
+    if (!template) return;
+    setTemplatePath(path);
+    setRowsText(JSON.stringify(template.content, null, 2));
     setValidation(null);
   };
 
@@ -84,6 +114,41 @@ export function IntegrationList() {
     }
   };
 
+  const handleSave = async () => {
+    if (!projectId || !selected || !action || !configName.trim()) {
+      message.warning("请填写配置名称并在项目内保存");
+      return;
+    }
+    let content: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(rowsText);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("配置必须是 JSON 对象");
+      content = parsed as Record<string, unknown>;
+    } catch (e) {
+      message.error(`保存失败：${(e as Error).message}`);
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await createProjectIntegrationConfig(projectId, {
+        integration_id: selected.id,
+        action_id: action.id,
+        name: configName.trim(),
+        source: templatePath ? "template" : "manual",
+        content_format: templatePath ? (templates.find((item) => item.path === templatePath)?.content_format ?? "json") : "json",
+        template_path: templatePath,
+        content,
+        description: null,
+      });
+      setConfigs((current) => [saved, ...current]);
+      message.success("配置已保存到当前项目");
+    } catch (e) {
+      message.error(`保存失败：${(e as Error).message}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   if (error) return <ErrorBlock message={error} onRetry={load} />;
   if (loading) return <Loading />;
 
@@ -92,7 +157,7 @@ export function IntegrationList() {
       <div className="page-heading-row">
         <div>
           <h1 className="page-title">自动化集成</h1>
-          <p className="page-subtitle">统一管理既有自动化脚本。原项目代码保持独立，平台只负责目录、配置草稿和执行边界。</p>
+          <p className="page-subtitle">统一管理既有自动化脚本。项目内可保存配置，原项目代码保持独立。</p>
         </div>
         <Tag color="green" icon={<CheckCircleOutlined />}>已纳入 3 个集成</Tag>
       </div>
@@ -131,6 +196,21 @@ export function IntegrationList() {
         </Row>
       )}
 
+      {projectId !== null && (
+        <Card title="当前项目已保存配置" style={{ marginTop: 20 }}>
+          {configs.length === 0 ? <AntEmpty image={AntEmpty.PRESENTED_IMAGE_SIMPLE} description="暂无已保存配置" /> : (
+            <Space direction="vertical" style={{ width: "100%" }}>
+              {configs.map((config) => (
+                <div key={config.id} style={{ display: "flex", justifyContent: "space-between" }}>
+                  <Text strong>{config.name}</Text>
+                  <Text type="secondary">{config.integration_id} / {config.action_id} · {config.source}</Text>
+                </div>
+              ))}
+            </Space>
+          )}
+        </Card>
+      )}
+
       <Drawer
         title={selected ? `${selected.name} · 配置草稿` : "配置草稿"}
         open={selected !== null}
@@ -153,6 +233,23 @@ export function IntegrationList() {
                 onChange={(value) => setAction(selected.actions.find((item) => item.id === value) ?? null)}
               />
             </div>
+            <div>
+              <Text strong>配置名称</Text>
+              <Input value={configName} onChange={(event) => setConfigName(event.target.value)} style={{ marginTop: 8 }} />
+            </div>
+            {templates.length > 0 && (
+              <div>
+                <Text strong>导入本地模板</Text>
+                <Select
+                  allowClear
+                  placeholder="选择集成目录中的安全示例模板"
+                  value={templatePath ?? undefined}
+                  options={templates.map((item) => ({ label: `${item.name} (${item.content_format})`, value: item.path }))}
+                  onChange={(value) => value ? loadTemplate(value) : setTemplatePath(null)}
+                  style={{ width: "100%", marginTop: 8 }}
+                />
+              </div>
+            )}
             {action && (
               <div className="integration-fields">
                 <Text strong>输入字段</Text>
@@ -176,6 +273,9 @@ export function IntegrationList() {
             <Button type="primary" icon={<PlayCircleOutlined />} loading={validating} onClick={handleValidate}>
               校验配置
             </Button>
+            {projectId !== null && (
+              <Button icon={<PlusOutlined />} loading={saving} onClick={handleSave}>保存到当前项目</Button>
+            )}
             {validation && <Alert type={validation.startsWith("校验通过") ? "success" : "warning"} message={validation} showIcon />}
           </Space>
         )}

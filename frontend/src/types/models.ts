@@ -343,3 +343,25 @@ export interface IntegrationConfigValidation {
   errors: string[];
   row_count: number;
 }
+
+export interface IntegrationTemplate {
+  path: string;
+  name: string;
+  content_format: string;
+  content: Record<string, unknown>;
+}
+
+export interface IntegrationConfig {
+  id: number;
+  project_id: number;
+  integration_id: string;
+  action_id: string;
+  name: string;
+  source: "template" | "manual" | "ai_generated";
+  content_format: string;
+  template_path: string | null;
+  content: Record<string, unknown>;
+  description: string | null;
+  created_at: string;
+  updated_at: string;
+}

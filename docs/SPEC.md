@@ -545,7 +545,31 @@ target_type 示例：
 
 target_type 仅用于匹配建议，不得触发核心硬编码逻辑。
 
-## 5.13 QualityMetric
+## 5.13 IntegrationConfig
+
+表示某个项目使用一套集成脚本时保存的配置资产。集成目录由
+`integrations/registry.yaml` 全局声明，配置必须归属于项目，不直接归属于平台全局。
+
+字段：
+
+1. id。
+2. project_id。
+3. integration_id。
+4. action_id。
+5. name。
+6. source（template、manual、ai_generated）。
+7. content_format。
+8. template_path。
+9. content。
+10. description。
+11. created_at。
+12. updated_at。
+
+`content` 只保存经过校验的 JSON 结构。敏感凭据不得写入配置正文，后续执行适配器应通过
+项目环境或密钥引用注入。模板导入仅允许读取集成副本目录中声明的 `.example` 文件和
+`examples/` 下的样例文件，并拒绝路径穿越。
+
+## 5.14 QualityMetric
 
 表示质量指标。
 
@@ -573,7 +597,7 @@ metric_name 示例：
 9. test_coverage。
 10. ai_case_acceptance_rate。
 
-## 5.14 CodeScanRun
+## 5.15 CodeScanRun
 
 表示代码扫描记录。
 
@@ -599,7 +623,7 @@ scan_type：
 4. frontend_lint。
 5. custom。
 
-## 5.15 AiRecord
+## 5.16 AiRecord
 
 表示 AI 操作记录。
 
@@ -748,6 +772,19 @@ POST /api/test-runs/{run_id}/reports
 GET  /api/reports/{report_id}
 GET  /api/reports/{report_id}/download
 ```
+
+## 6.12 Integration API
+
+```text
+GET  /api/integrations
+GET  /api/integrations/{integration_id}/templates
+POST /api/integrations/{integration_id}/validate
+GET  /api/projects/{project_id}/integration-configs
+POST /api/projects/{project_id}/integration-configs
+```
+
+当前 API 负责目录发现、模板读取、配置校验和项目配置持久化，不执行旧脚本。后续执行应由
+固定入口适配器提交到隔离 Worker，统一转换为 TestRun、TestResult 和 Artifact。
 
 ## 7. 测试执行器规格
 

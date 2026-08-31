@@ -6,6 +6,7 @@ from app.models.code_scan import CodeScanRun
 from app.models.endpoint import Endpoint
 from app.models.environment import Environment
 from app.models.fixture import Fixture
+from app.models.integration_config import IntegrationConfig
 from app.models.project import Project
 from app.models.quality_metric import QualityMetric
 from app.models.report import Report
@@ -22,6 +23,7 @@ __all__ = [
     "Endpoint",
     "Environment",
     "Fixture",
+    "IntegrationConfig",
     "Project",
     "QualityMetric",
     "Report",
