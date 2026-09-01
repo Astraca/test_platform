@@ -1,11 +1,9 @@
 import { useRef } from "react";
 import Editor, { type OnMount } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
-import type { OpenApiLang } from "../utils/openapiContent";
-
 interface Props {
   value: string;
-  language: OpenApiLang;
+  language: string;
   onChange: (value: string) => void;
   height?: number;
 }

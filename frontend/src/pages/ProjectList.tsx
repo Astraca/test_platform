@@ -7,14 +7,29 @@ import type { Project } from "../types/models";
 import { Loading, ErrorBlock } from "../components";
 import { formatDate } from "../utils/labels";
 
-const PROJECT_TYPES = ["generic_api", "web_app", "fullstack_app", "research_analysis", "demo_sut"];
+const PROJECT_TYPES = [
+  { value: "generic_api", label: "通用 API", description: "仅维护接口资产和接口自动化测试。" },
+  { value: "web_app", label: "Web 应用", description: "面向浏览器页面、交互流程和可视化验证。" },
+  { value: "fullstack_app", label: "全栈应用", description: "同时维护前端可视化流程、后端接口和质量数据。" },
+  { value: "research_analysis", label: "分析类系统", description: "用于导入对应测试包，不改变平台通用模型。" },
+  { value: "demo_sut", label: "演示系统", description: "用于验证平台能力或培训，不作为生产项目分类。" },
+];
+
+function projectTypeDescription(projectType: string) {
+  return PROJECT_TYPES.find((item) => item.value === projectType)?.description ?? "项目类型只用于分类和推荐资产。";
+}
+
+function projectTypeLabel(projectType: string) {
+  return PROJECT_TYPES.find((item) => item.value === projectType)?.label ?? projectType;
+}
 
 export function ProjectList() {
   const [data, setData] = useState<Project[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [name, setName] = useState("");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({ name: "", project_type: "fullstack_app" });
   const [editOpen, setEditOpen] = useState(false);
-  const [editForm, setEditForm] = useState({ id: 0, name: "", description: "", project_type: "generic_api" });
+  const [editForm, setEditForm] = useState({ id: 0, name: "", description: "", project_type: "fullstack_app" });
 
   const load = () => {
     listProjects().then(setData).catch((e) => setError(e.message));
@@ -22,9 +37,12 @@ export function ProjectList() {
   useEffect(load, []);
 
   const handleCreate = async () => {
-    if (!name.trim()) { message.warning("请输入项目名称"); return; }
-    await createProject({ name: name.trim(), project_type: "generic_api" });
-    setName(""); message.success("项目已创建"); load();
+    if (!createForm.name.trim()) { message.warning("请输入项目名称"); return; }
+    await createProject({ name: createForm.name.trim(), project_type: createForm.project_type });
+    setCreateForm({ name: "", project_type: "fullstack_app" });
+    setCreateOpen(false);
+    message.success("项目已创建");
+    load();
   };
 
   const handleDelete = async (id: number) => {
@@ -58,11 +76,20 @@ export function ProjectList() {
 
       <div className="soft-toolbar" style={{ marginBottom: 20 }}>
         <Space>
-          <Input allowClear placeholder="输入项目名称" value={name}
-            onChange={(e) => setName(e.target.value)} onPressEnter={handleCreate} style={{ width: 260 }} />
-          <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建项目</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateOpen(true)}>新建项目</Button>
         </Space>
       </div>
+
+      <Modal title="新建项目" open={createOpen} onOk={handleCreate}
+        onCancel={() => setCreateOpen(false)} okText="创建" cancelText="取消" destroyOnClose>
+        <Space direction="vertical" size="middle" style={{ width: "100%" }}>
+          <Input allowClear autoFocus placeholder="项目名称" value={createForm.name}
+            onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })} onPressEnter={handleCreate} />
+          <Select value={createForm.project_type} onChange={(project_type) => setCreateForm({ ...createForm, project_type })}
+            style={{ width: "100%" }} options={PROJECT_TYPES.map(({ value, label }) => ({ value, label }))} />
+          <span className="field-help">{projectTypeDescription(createForm.project_type)}</span>
+        </Space>
+      </Modal>
 
       <Modal title="编辑项目" open={editOpen} onOk={handleSaveEdit}
         onCancel={() => setEditOpen(false)} okText="保存" cancelText="取消"
@@ -73,7 +100,8 @@ export function ProjectList() {
           <Input.TextArea allowClear placeholder="项目描述（可选）" value={editForm.description}
             onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} rows={3} />
           <Select value={editForm.project_type} onChange={(v) => setEditForm({ ...editForm, project_type: v })}
-            style={{ width: "100%" }} options={PROJECT_TYPES.map((t) => ({ value: t, label: t }))} />
+            style={{ width: "100%" }} options={PROJECT_TYPES.map(({ value, label }) => ({ value, label }))} />
+          <span className="field-help">{projectTypeDescription(editForm.project_type)}</span>
         </Space>
       </Modal>
 
@@ -97,7 +125,7 @@ export function ProjectList() {
             { title: "ID", dataIndex: "id", width: 64 },
             { title: "名称", dataIndex: "name", render: (v, r) =>
               <Link to={`/projects/${r.id}`} style={{ fontWeight: 600, color: "#6F5ED6" }}>{v}</Link> },
-            { title: "类型", dataIndex: "project_type", width: 160 },
+            { title: "类型", dataIndex: "project_type", width: 160, render: (value: string) => projectTypeLabel(value) },
             { title: "描述", dataIndex: "description", width: 220, render: (v: string | null) =>
               <span style={{ color: v ? "#6D6780" : "#9A94AD" }}>{v || "—"}</span> },
             { title: "创建时间", dataIndex: "created_at", width: 170, render: (v: string) => formatDate(v) },

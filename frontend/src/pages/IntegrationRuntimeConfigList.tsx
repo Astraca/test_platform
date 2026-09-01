@@ -11,7 +11,7 @@ import {
   updateIntegrationRuntimeConfig,
 } from "../api/integrations";
 import type { Integration, IntegrationRuntimeConfig } from "../types/models";
-import { ErrorBlock, Loading } from "../components";
+import { ErrorBlock, Loading, OpenApiCodeEditor } from "../components";
 
 type ConfigFormat = IntegrationRuntimeConfig["config_format"];
 
@@ -24,11 +24,16 @@ interface RuntimeForm {
 }
 
 const formatOptions = [
-  { value: "ini", label: "INI" },
-  { value: "dotenv", label: ".env" },
-  { value: "yaml", label: "YAML" },
-  { value: "toml", label: "TOML" },
+  { value: "ini", label: "INI (.ini)" },
+  { value: "dotenv", label: "环境变量 (.env)" },
+  { value: "yaml", label: "YAML (.yaml)" },
+  { value: "toml", label: "TOML (.toml)" },
 ];
+
+function editorLanguage(format: ConfigFormat): string {
+  if (format === "yaml") return "yaml";
+  return "ini";
+}
 
 function starterContent(format: ConfigFormat): string {
   const password = "secret://portal-password";
@@ -132,12 +137,14 @@ export function IntegrationRuntimeConfigList() {
       )}
       <Drawer title={editing ? "编辑基本配置" : "新建基本配置"} open={drawerOpen} onClose={() => setDrawerOpen(false)} width="min(760px, 100vw)" destroyOnClose>
         <Space direction="vertical" size={16} style={{ width: "100%" }}>
-          <Select value={form.integration_id} options={integrations.map((item) => ({ value: item.id, label: item.name }))} onChange={(value) => setForm({ ...form, integration_id: value })} placeholder="选择集成" />
-          <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="配置名称" />
-          <Select value={form.config_format} options={formatOptions} onChange={(value: ConfigFormat) => setForm({ ...form, config_format: value, content: editing ? form.content : starterContent(value) })} />
-          <Input.TextArea value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} spellCheck={false} autoSize={{ minRows: 16, maxRows: 28 }} style={{ fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace" }} />
+          <div className="config-form-row">
+            <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="配置名称" />
+            <Select value={form.integration_id} options={integrations.map((item) => ({ value: item.id, label: item.name }))} onChange={(value) => setForm({ ...form, integration_id: value })} placeholder="门户用户管理" />
+            <Select className="config-format-select" value={form.config_format} options={formatOptions} onChange={(value: ConfigFormat) => setForm({ ...form, config_format: value, content: editing ? form.content : starterContent(value) })} />
+          </div>
+          <OpenApiCodeEditor value={form.content} onChange={(content) => setForm({ ...form, content })} language={editorLanguage(form.config_format)} height={440} />
           <Input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="说明（可选）" />
-          <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={save}>保存配置</Button>
+          <div style={{ textAlign: "center" }}><Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={save}>保存配置</Button></div>
         </Space>
       </Drawer>
     </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Table, Button, Input, Select, Space, Popconfirm, Modal, Switch, message, Tooltip } from "antd";
+import { Collapse, Table, Button, Input, Select, Space, Popconfirm, Modal, Switch, message, Tooltip } from "antd";
 import { PlusOutlined, DeleteOutlined, EditOutlined } from "@ant-design/icons";
 import { listEnvironments, createEnvironment, updateEnvironment, deleteEnvironment, setDefaultEnvironment } from "../api/environments";
 import type { Environment } from "../types/models";
@@ -23,6 +23,18 @@ interface EnvForm {
 
 const emptyAuth = { token: "", api_key: "", username: "", password: "", cookie: "" };
 const emptyForm: EnvForm = { name: "", base_url: "", auth_type: "none", variables_text: "{}", ...emptyAuth };
+
+const authOptions = [
+  { value: "none", label: "无认证", hint: "请求不附加凭据，适用于受控内网、IP 白名单或公开接口。" },
+  { value: "bearer_token", label: "Bearer Token", hint: "在 Authorization 请求头携带短期访问令牌，适合现代登录或服务令牌。" },
+  { value: "api_key_header", label: "API Key", hint: "在固定请求头携带服务密钥，适合系统间调用；需按公司密钥策略轮换。" },
+  { value: "basic_auth", label: "Basic Auth", hint: "每次请求携带用户名和密码，只建议用于 HTTPS 下的兼容系统。" },
+  { value: "cookie", label: "Cookie", hint: "携带浏览器会话 Cookie，适合需复用门户登录态的可视化流程。" },
+];
+
+function authHint(authType: AuthType): string {
+  return authOptions.find((item) => item.value === authType)?.hint ?? "";
+}
 
 function buildAuthConfig(f: EnvForm): Record<string, string> {
   switch (f.auth_type) {
@@ -203,21 +215,20 @@ export function EnvironmentList() {
           <Input allowClear placeholder="Base URL" value={form.base_url}
             onChange={(e) => setForm({ ...form, base_url: e.target.value })}
             onPressEnter={handleCreate} style={{ width: 230 }} />
-          <Select value={form.auth_type} onChange={(v) => setForm({ ...form, auth_type: v })} style={{ width: 130 }}
-            options={[
-              { value: "none", label: "无认证" }, { value: "bearer_token", label: "Bearer Token" },
-              { value: "api_key_header", label: "API Key" }, { value: "basic_auth", label: "Basic Auth" },
-              { value: "cookie", label: "Cookie" },
-            ]} />
+          <Select value={form.auth_type} onChange={(auth_type: AuthType) => setForm({ ...form, auth_type, variables_text: auth_type === "none" ? "{}" : form.variables_text })} style={{ width: 150 }} options={authOptions.map(({ value, label }) => ({ value, label }))} />
           <AuthFields form={form} onChange={setForm} />
-          <Input allowClear placeholder='环境变量 JSON，例如 {"tenant":"test"}' value={form.variables_text}
-            onChange={(e) => setForm({ ...form, variables_text: e.target.value })} style={{ width: 260 }} />
           <Space>
             <Switch checked={isDefault} onChange={setIsDefault} />
             <span style={{ fontSize: 13, color: "#6D6780" }}>设为默认</span>
           </Space>
           <Button type="primary" icon={<PlusOutlined />} onClick={handleCreate}>创建</Button>
         </Space>
+        <div className="field-help" style={{ marginTop: 10 }}>{authHint(form.auth_type)}</div>
+        {form.auth_type !== "none" && <Collapse size="small" ghost style={{ marginTop: 8 }} items={[{
+          key: "variables",
+          label: "扩展变量",
+          children: <Input.TextArea value={form.variables_text} onChange={(e) => setForm({ ...form, variables_text: e.target.value })} autoSize={{ minRows: 2, maxRows: 5 }} placeholder='JSON，例如 {"tenant":"test"}' />,
+        }]} />}
       </div>
 
       <Modal title="编辑环境" open={editOpen} onOk={handleEditSave}
@@ -227,17 +238,14 @@ export function EnvironmentList() {
             onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
           <Input allowClear placeholder="Base URL" value={editForm.base_url}
             onChange={(e) => setEditForm({ ...editForm, base_url: e.target.value })} />
-          <Select value={editForm.auth_type} onChange={(v) => setEditForm({ ...editForm, auth_type: v })}
+          <Select value={editForm.auth_type} onChange={(auth_type: AuthType) => setEditForm({ ...editForm, auth_type })}
             style={{ width: "100%" }}
-            options={[
-              { value: "none", label: "无认证" }, { value: "bearer_token", label: "Bearer Token" },
-              { value: "api_key_header", label: "API Key" }, { value: "basic_auth", label: "Basic Auth" },
-              { value: "cookie", label: "Cookie" },
-            ]} />
+            options={authOptions.map(({ value, label }) => ({ value, label }))} />
+          <span className="field-help">{authHint(editForm.auth_type)}</span>
           <Space wrap><AuthFields form={editForm} onChange={setEditForm} /></Space>
-          <Input.TextArea value={editForm.variables_text}
+          {editForm.auth_type !== "none" && <Input.TextArea value={editForm.variables_text}
             onChange={(e) => setEditForm({ ...editForm, variables_text: e.target.value })}
-            autoSize={{ minRows: 3, maxRows: 6 }} placeholder='环境变量 JSON，例如 {"tenant":"test"}' />
+            autoSize={{ minRows: 3, maxRows: 6 }} placeholder='扩展变量 JSON，例如 {"tenant":"test"}' />}
         </Space>
       </Modal>
 

@@ -525,6 +525,7 @@ export function TestCaseList() {
             dataSource={filteredData}
             rowKey="id"
             loading={loading}
+            scroll={{ x: 1320 }}
             pagination={{
               current: page,
               pageSize: pageSize,

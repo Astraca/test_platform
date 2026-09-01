@@ -68,6 +68,28 @@ def test_list_imported(client: TestClient):
     assert len(data) >= 1
 
 
+def test_delete_imported_pack_removes_only_registry_record(client: TestClient):
+    """Removing an import lets the same disk pack be imported again."""
+    imported = client.post("/api/testpacks/import", json={"pack_name": "demo_sut"})
+    assert imported.status_code == 200
+
+    deleted = client.delete(f"/api/testpacks/{imported.json()['id']}")
+    assert deleted.status_code == 204
+
+    listed = client.get("/api/testpacks/imported")
+    assert listed.status_code == 200
+    assert all(pack["name"] != "demo_sut" for pack in listed.json())
+
+    reimported = client.post("/api/testpacks/import", json={"pack_name": "demo_sut"})
+    assert reimported.status_code == 200
+
+
+def test_delete_unknown_imported_pack_returns_not_found(client: TestClient):
+    """Deleting a missing imported record returns 404."""
+    response = client.delete("/api/testpacks/9999")
+    assert response.status_code == 404
+
+
 # ── apply pack to project ───────────────────────────────────────────────────
 
 

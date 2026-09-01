@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { Table, Button, Space, Card, message } from "antd";
-import { ImportOutlined, PlaySquareOutlined } from "@ant-design/icons";
-import { listAvailableTestPacks, importTestPack, applyTestPack, listImportedTestPacks } from "../api/other";
+import { Table, Button, Space, Card, Popconfirm, message } from "antd";
+import { DeleteOutlined, ImportOutlined, PlaySquareOutlined } from "@ant-design/icons";
+import { deleteImportedTestPack, listAvailableTestPacks, importTestPack, applyTestPack, listImportedTestPacks } from "../api/other";
 import type { TestPackInfo, TestPack } from "../types/models";
 import { Empty, Loading, ErrorBlock } from "../components";
 import { formatDateTime } from "../utils/labels";
@@ -38,14 +38,19 @@ export function TestPackList() {
     load();
   };
 
+  const handleDeleteImported = async (pack: TestPack) => {
+    await deleteImportedTestPack(pack.id);
+    message.success(`已移除 ${pack.name} 的导入记录`);
+    load();
+  };
+
   if (error) return <ErrorBlock message={error} onRetry={load} />;
   if (loading) return <Loading />;
 
   return (
     <div>
       <div style={{ marginBottom: 24 }}>
-        <h1 style={{ fontSize: 24, fontWeight: 700, color: "#2e1065", margin: "0 0 8px" }}>测试包</h1>
-        <p style={{ color: "#7c3aed", margin: 0 }}>测试包承载被测系统的业务差异。导入和应用不会修改平台核心模型。</p>
+        <h1 className="page-title">测试包</h1>
       </div>
       {msg && <p style={{ background: "#ede9fe", padding: "8px 16px", borderRadius: 8, color: "#5b21b6" }}>{msg}</p>}
 
@@ -68,7 +73,7 @@ export function TestPackList() {
         )}
       </Card>
 
-      <Card title="已导入" style={{ borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}>
+      <Card title="已导入记录" style={{ borderRadius: 14, boxShadow: "0 4px 20px rgba(124, 58, 237, 0.08)" }}>
         {imported.length === 0 ? <Empty message="暂无" /> : (
           <Table<TestPack> dataSource={imported} rowKey="id"
             pagination={{ defaultPageSize: 5, pageSizeOptions: [5, 10], showTotal: (t: number) => `共 ${t} 条` }}
@@ -76,6 +81,7 @@ export function TestPackList() {
               { title: "名称", dataIndex: "name" },
               { title: "版本", dataIndex: "version", width: 100 },
               { title: "导入时间", dataIndex: "imported_at", width: 180, render: (v: string | null) => formatDateTime(v) },
+              { title: "操作", width: 88, render: (_, record) => <Popconfirm title="移除导入记录？" description="不会删除磁盘测试包或已应用到项目的资产。" onConfirm={() => handleDeleteImported(record)}><Button size="small" danger icon={<DeleteOutlined />} /></Popconfirm> },
             ]}
           />
         )}

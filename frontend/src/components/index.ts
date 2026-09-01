@@ -8,6 +8,7 @@ export { SuiteTypeChip } from "./SuiteTypeChip";
 export { TestCaseEditDrawer } from "./TestCaseEditDrawer";
 export { EndpointPathSelector } from "./EndpointPathSelector";
 export { JsonCodeEditor } from "./JsonCodeEditor";
+export { OpenApiCodeEditor } from "./OpenApiCodeEditor";
 export { Loading } from "./Loading";
 export { Empty } from "./Empty";
 export { ErrorBlock } from "./ErrorBlock";

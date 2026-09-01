@@ -104,3 +104,9 @@ def list_imported_packs(db: Session) -> list[TestPack]:
 def get_pack(db: Session, pack_id: int) -> TestPack | None:
     """Get a test pack by id."""
     return db.get(TestPack, pack_id)
+
+
+def delete_imported_pack(db: Session, pack: TestPack) -> None:
+    """Remove only a test pack's imported registry record."""
+    db.delete(pack)
+    db.commit()

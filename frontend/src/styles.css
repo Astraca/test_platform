@@ -177,6 +177,22 @@ body {
   font-size: 0.9rem;
 }
 
+.field-help {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.config-form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 1fr) minmax(160px, auto);
+  gap: 12px;
+}
+
+.config-format-select {
+  min-width: 160px;
+}
+
 /* ── Metric cards ───────────────────────────────────────────────────── */
 .metric-grid {
   display: grid;
@@ -429,6 +445,10 @@ body {
   .page-heading-row {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .config-form-row {
+    grid-template-columns: 1fr;
   }
 
   .integration-card .ant-card-body {

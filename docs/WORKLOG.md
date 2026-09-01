@@ -97,6 +97,42 @@ security    安全相关变更
 
 ## 4. 任务记录
 
+### 2026-09-01：优化项目分类、环境认证、配置编辑和 AI Prompt 管理
+
+| 字段 | 内容 |
+|---|---|
+| 任务名称 | 结合公司门户与可视化测试工作流优化平台可用性 |
+| 状态 | DONE |
+| 变更类型 | feature / design / refactor / test |
+| 相关模块 | Project / Environment / TestCase / TestPack / RuntimeConfig / AI |
+| 完成人 | Codex |
+| 关联提交 | 提交后补充 |
+
+#### 完成内容
+
+1. 创建项目改为弹窗选择，使用“通用 API、Web 应用、全栈应用、分析类系统、演示系统”等友好名称；内部类型仍只用于分类和测试包推荐。
+2. 环境认证选择增加用途提示；选择“无认证”时隐藏并清空扩展变量输入，认证环境才显示扩展变量。
+3. 测试用例表增加横向滚动，窄屏可以查看完整操作列和接口信息。
+4. 基本配置的名称、集成、格式放在同一行；格式选择项使用完整名称，配置正文使用 Monaco 语法编辑器，保存按钮居中。
+5. 测试包新增删除导入记录 API 和页面操作；删除只移除平台登记，不删除磁盘测试包或已应用到项目的用例/套件。
+6. AI 配置支持 API Key 引用命名、温度同行显示和 Prompt 作用域表格，可扩展到用例、失败、质量、CSV/集成和自定义模块。
+
+#### 验证结果
+
+```bash
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run ruff check .
+UV_CACHE_DIR=/tmp/quality-test-platform-uv-cache uv run pytest
+npm run lint
+npm run build
+```
+
+结果：Ruff 通过；pytest `202 passed`；前端 lint 无错误（保留 `TestRunList.tsx` 既有 1 条 Hook warning）；生产构建通过。
+
+#### 遗留问题
+
+1. AI Provider 的作用域配置已能保存，但实际调用适配器仍需在执行层接入；当前不会自动调用或启用外部模型。
+2. Monaco 的 INI 语言使用通用键值语法高亮，后续可增加 dotenv/TOML 专用 tokenizer。
+
 ### 2026-08-31：优化项目工作流导航与页面信息密度
 
 | 字段 | 内容 |

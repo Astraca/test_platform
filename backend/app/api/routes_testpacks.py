@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_db_session
@@ -36,6 +36,16 @@ def list_imported(db: DbSession) -> list[TestPackRead]:
     """List imported test packs."""
     packs = testpack_service.list_imported_packs(db)
     return [TestPackRead.model_validate(p) for p in packs]
+
+
+@router.delete("/testpacks/{pack_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_imported(pack_id: int, db: DbSession) -> Response:
+    """Delete an import record without touching source files or applied assets."""
+    pack = testpack_service.get_pack(db, pack_id)
+    if pack is None:
+        raise HTTPException(status_code=404, detail="测试包不存在")
+    testpack_service.delete_imported_pack(db, pack)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/projects/{project_id}/testpacks/apply")

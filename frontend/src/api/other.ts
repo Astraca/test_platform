@@ -24,6 +24,9 @@ export function importTestPack(name: string) {
 export function listImportedTestPacks() {
   return api.get<TestPack[]>("/api/testpacks/imported");
 }
+export function deleteImportedTestPack(id: number) {
+  return api.delete(`/api/testpacks/${id}`);
+}
 export function applyTestPack(projectId: number, packName: string) {
   return api.post<{ cases: number; suites: number; warnings: string[] }>(
     `/api/projects/${projectId}/testpacks/apply`,
